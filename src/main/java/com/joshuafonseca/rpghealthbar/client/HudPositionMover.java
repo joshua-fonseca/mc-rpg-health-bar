@@ -6,6 +6,7 @@ import com.joshuafonseca.rpghealthbar.config.AirPosition;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.HudPiece;
 import com.joshuafonseca.rpghealthbar.config.ThirstMode;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +42,15 @@ public final class HudPositionMover {
             Map.entry(ConfluenceCompat.ARMOR_LAYER, HudPiece.ARMOR),
             Map.entry(ConfluenceCompat.FOOD_LAYER, HudPiece.HUNGER));
 
-    /** Whether the overlay currently rendering was translated, so Post only pops what Pre pushed. */
-    private static boolean pushed;
+    /** The pose we pushed for the overlay rendering now, so Post only pops what Pre pushed; or null. */
+    @Nullable
+    private static PoseStack.Pose pushed;
+    /**
+     * Our pose from the last overlay, if another mod pushed on top of it in Pre and pops only after
+     * our Post: popped once it's back on top, at the next overlay or the end of the HUD; or null.
+     */
+    @Nullable
+    private static PoseStack.Pose pending;
 
     /** Vanilla's rows are 9px icons plus a 1px gap. */
     public static final int ROW_HEIGHT = 10;
@@ -76,10 +84,47 @@ public final class HudPositionMover {
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
+        pushed = null;
+        pending = null;
+    }
+
+    /** Called once the GUI has drawn, to pop a pose of ours that was still under another mod's. */
+    public static void endFrame(GuiGraphics graphics) {
+        settle(graphics);
+    }
+
+    private static void push(GuiGraphics graphics) {
+        graphics.pose().pushPose();
+        pushed = graphics.pose().last();
+    }
+
+    /**
+     * Undoes our shift. Only our own pose is popped: with another mod's still on top of it, it's
+     * popped later by {@link #settle}; if a mod already removed it, it's left alone.
+     */
+    private static void pop(GuiGraphics graphics) {
+        if (pushed == null) {
+            return;
+        }
+        if (graphics.pose().last() == pushed) {
+            graphics.pose().popPose();
+        } else {
+            pending = pushed;
+        }
+        pushed = null;
+    }
+
+    /** Pops our pose from the last overlay if it's back on top; drops it if it's gone. */
+    private static void settle(GuiGraphics graphics) {
+        if (pending != null && graphics.pose().last() == pending) {
+            graphics.pose().popPose();
+        }
+        pending = null;
     }
 
     /** Registered at high priority, after replaced overlays are cancelled and before other mods draw on them. */
     public static void onPre(RenderGuiOverlayEvent.Pre event) {
+        settle(event.getGuiGraphics());
         ResourceLocation id = event.getOverlay().id();
         if (id.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable() && ClientConfig.ENABLED.get()) {
             if (Minecraft.getInstance().gui instanceof ForgeGui gui) {
@@ -93,12 +138,11 @@ public final class HudPositionMover {
         }
         GuiGraphics graphics = event.getGuiGraphics();
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
-        graphics.pose().pushPose();
+        push(graphics);
         HudPosition.moveTo(graphics.pose(), frame.pieceOffset(piece));
         if ((piece == HudPiece.AIR || piece == HudPiece.MOUNT) && Minecraft.getInstance().gui instanceof ForgeGui gui) {
             placeRows(graphics, gui, frame, piece);
         }
-        pushed = true;
     }
 
     /**
@@ -112,10 +156,9 @@ public final class HudPositionMover {
         }
         rightHeightBeforeThirst = gui.rightHeight;
         int stackedTop = graphics.guiHeight() - rightHeightBeforeThirst;
-        graphics.pose().pushPose();
+        push(graphics);
         HudPosition.moveTo(graphics.pose(), frame.pieceOffset(HudPiece.THIRST)
                 .plus(new HudPosition.Offset(0, frame.layout().thirstY() - stackedTop)));
-        pushed = true;
     }
 
     /**
@@ -229,6 +272,7 @@ public final class HudPositionMover {
      * other mods give the text in Pre, and every row they reserve above the hotbar for it.
      */
     public static void onTextPre(RenderGuiOverlayEvent.Pre event) {
+        settle(event.getGuiGraphics());
         ResourceLocation id = event.getOverlay().id();
         boolean itemName = id.equals(VanillaGuiOverlay.ITEM_NAME.id());
         if (!itemName && !id.equals(VanillaGuiOverlay.RECORD_OVERLAY.id()) || !ClientConfig.ENABLED.get()) {
@@ -243,16 +287,14 @@ public final class HudPositionMover {
         int shift = itemName
                 ? HudTextPlacer.itemNameShift(graphics.guiWidth(), graphics.guiHeight(), frame, raise)
                 : HudTextPlacer.overlayShift(graphics.guiWidth(), graphics.guiHeight(), frame, raise);
-        graphics.pose().pushPose();
+        push(graphics);
         graphics.pose().translate(0, shift - foreignY, 0);
-        pushed = true;
     }
 
     /** A mod cancelled the overlay after we shifted it; Forge won't send Post, so undo it here. */
     public static void onCancelled(RenderGuiOverlayEvent.Pre event) {
-        if (event.isCanceled() && pushed) {
-            event.getGuiGraphics().pose().popPose();
-            pushed = false;
+        if (event.isCanceled() && pushed != null) {
+            pop(event.getGuiGraphics());
             rightHeightBefore = -1;
             rightHeightBeforeThirst = -1;
         }
@@ -279,9 +321,6 @@ public final class HudPositionMover {
             keepThirstRow(event.getGuiGraphics(), gui, rightHeightBeforeThirst);
         }
         rightHeightBeforeThirst = -1;
-        if (pushed) {
-            event.getGuiGraphics().pose().popPose();
-            pushed = false;
-        }
+        pop(event.getGuiGraphics());
     }
 }

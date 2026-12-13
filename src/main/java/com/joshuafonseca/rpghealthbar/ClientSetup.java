@@ -63,6 +63,8 @@ final class ClientSetup {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onTextPre);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, HudPositionMover::onCancelled);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onPost);
+        // After the last overlay, so a shift of ours that another mod's pose was still on top of is undone.
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (RenderGuiEvent.Post event) -> HudPositionMover.endFrame(event.getGuiGraphics()));
         // Saved positions are written one value per tick; see ClientConfig.
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END) {
