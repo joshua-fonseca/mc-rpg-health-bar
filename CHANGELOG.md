@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1 (2026-12-13), 1.20.1 only
+
+- Bug fixes:
+  - Fixed: on 1.20.1, the game crashed when opening Hands-On Fishing's rod-building scene (or another Diegesis scene that slides the HUD away).
+
 ## 2.2.0 (2026-11-27)
 
 - New **Vertical** choice for **Hunger**: an upright bar to the right of the hotbar.
