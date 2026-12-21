@@ -9,6 +9,7 @@
     "1.4.0": "Redesigned config screen with a live HUD preview, a Mod State on/off switch, air bubble/mount position, and text position options."
   },
   "1.20.1": {
+    "2.2.2": "Fixes the jump bar, chat and other HUD parts drawing out of place while riding with Double Hotbar.",
     "2.2.1": "Fixes a crash when opening Hands-On Fishing's rod-building scene, or another Diegesis scene that slides the HUD away.",
     "2.2.0": "Thirst Was Taken 2 support, vertical hunger and thirst bars, and separate air bubble and mount health positions with a Mount View in the HUD Editor.",
     "2.1.0": "Ars Nouveau mana support, with its bubbles, failed-cast flash and reserved mana, plus Compatibility notes for mana mod pairs.",
@@ -19,7 +20,7 @@
   "promos": {
     "1.21.1-latest": "2.2.1",
     "1.21.1-recommended": "2.2.1",
-    "1.20.1-latest": "2.2.1",
-    "1.20.1-recommended": "2.2.1"
+    "1.20.1-latest": "2.2.2",
+    "1.20.1-recommended": "2.2.2"
   }
 }
