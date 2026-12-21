@@ -7,6 +7,7 @@ import com.joshuafonseca.rpghealthbar.config.AirPosition;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.HudPiece;
 import com.joshuafonseca.rpghealthbar.config.ThirstMode;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,8 +46,12 @@ public final class HudPositionMover {
             Map.entry(ConfluenceCompat.ARMOR_LAYER, HudPiece.ARMOR),
             Map.entry(ConfluenceCompat.FOOD_LAYER, HudPiece.HUNGER));
 
-    /** Whether the layer currently rendering was translated, so Post only pops what Pre pushed. */
-    private static boolean pushed;
+    /**
+     * The pose Pre pushed, until it's popped; or null. Normally popped in Post, but it outlives the
+     * layer if another mod cancelled it after us (no Post) or still has its own pose on top.
+     */
+    @Nullable
+    private static PoseStack.Pose pushed;
     /**
      * Vanilla draws the level's digits at guiHeight - 35 to - 29; the XP bar spans guiHeight - 29 to - 24.
      * Moving the digits down 5px centers them on the bar vertically.
@@ -85,6 +90,33 @@ public final class HudPositionMover {
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
+        pushed = null;
+        rightHeightBefore = -1;
+        rightHeightBeforeThirst = -1;
+    }
+
+    /**
+     * Undoes a shift the last layer left behind. Registered at the highest priority, also for
+     * cancelled layers, so it runs before anything is pushed for the next one.
+     */
+    public static void settle(RenderGuiLayerEvent.Pre event) {
+        pop(event.getGuiGraphics());
+        pushed = null;
+        rightHeightBefore = -1;
+        rightHeightBeforeThirst = -1;
+    }
+
+    private static void push(GuiGraphics graphics) {
+        graphics.pose().pushPose();
+        pushed = graphics.pose().last();
+    }
+
+    /** Pops our pose if it's on top. Never another mod's, and not again if a mod already removed ours. */
+    private static void pop(GuiGraphics graphics) {
+        if (pushed != null && graphics.pose().last() == pushed) {
+            graphics.pose().popPose();
+            pushed = null;
+        }
     }
 
     /** Registered at the lowest priority, so it only runs if no other mod cancelled the layer. */
@@ -112,12 +144,11 @@ public final class HudPositionMover {
             int shift = name.equals(VanillaGuiLayers.SELECTED_ITEM_NAME)
                     ? HudTextPlacer.itemNameShift(graphics.guiWidth(), graphics.guiHeight(), frame, raise)
                     : HudTextPlacer.overlayShift(graphics.guiWidth(), graphics.guiHeight(), frame, raise);
-            graphics.pose().pushPose();
+            push(graphics);
             graphics.pose().translate(0, shift - foreignY, 0);
-            pushed = true;
             return;
         }
-        graphics.pose().pushPose();
+        push(graphics);
         HudPosition.moveTo(graphics.pose(), frame.pieceOffset(piece));
         if (event.getName().equals(VanillaGuiLayers.EXPERIENCE_LEVEL)) {
             // Vanilla draws the level above the XP bar; center it on the bar instead, and put it at
@@ -134,7 +165,6 @@ public final class HudPositionMover {
         if (piece == HudPiece.AIR || piece == HudPiece.MOUNT) {
             placeRows(graphics, frame, piece);
         }
-        pushed = true;
     }
 
     /**
@@ -148,10 +178,9 @@ public final class HudPositionMover {
         }
         rightHeightBeforeThirst = Minecraft.getInstance().gui.rightHeight;
         int stackedTop = graphics.guiHeight() - rightHeightBeforeThirst;
-        graphics.pose().pushPose();
+        push(graphics);
         HudPosition.moveTo(graphics.pose(), frame.pieceOffset(HudPiece.THIRST)
                 .plus(new HudPosition.Offset(0, frame.layout().thirstY() - stackedTop)));
-        pushed = true;
     }
 
     /**
@@ -270,6 +299,7 @@ public final class HudPositionMover {
         return Math.max(1, (vehicleHearts(mount) + 9) / 10);
     }
 
+    /** Registered at the highest priority: we push last in Pre, so we pop first. */
     public static void onPost(RenderGuiLayerEvent.Post event) {
         if (rightHeightBefore >= 0) {
             Gui gui = Minecraft.getInstance().gui;
@@ -291,9 +321,6 @@ public final class HudPositionMover {
             keepThirstRow(event.getGuiGraphics(), rightHeightBeforeThirst);
             rightHeightBeforeThirst = -1;
         }
-        if (pushed) {
-            event.getGuiGraphics().pose().popPose();
-            pushed = false;
-        }
+        pop(event.getGuiGraphics());
     }
 }

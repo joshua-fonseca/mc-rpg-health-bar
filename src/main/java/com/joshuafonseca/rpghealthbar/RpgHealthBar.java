@@ -55,12 +55,14 @@ public class RpgHealthBar {
             HudLayer.Frame.clearCurrent();
             HudPositionMover.newFrame();
         });
+        // Before anything else touches a layer: undo a shift of ours the last one left behind.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, HudPositionMover::settle);
         // Highest priority: hide replaced layers before other mods' Pre listeners run, so a mod that
         // pushes the pose in Pre (and pops in Post) never pushes for a layer that won't render.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RpgHealthBar::hideVanillaLayers);
-        // Lowest priority: only shift a layer if nothing else cancelled it, so every push is popped.
+        // Lowest priority: only shift a layer if nothing else cancelled it.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onPre);
-        NeoForge.EVENT_BUS.addListener(HudPositionMover::onPost);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, HudPositionMover::onPost);
     }
 
     private static void registerGuiLayers(RegisterGuiLayersEvent event) {
