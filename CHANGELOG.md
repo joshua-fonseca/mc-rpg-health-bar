@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.1 (2026-12-20), 1.21.1 only
 
 - Bug fixes:
   - Fixed: on 1.21.1, parts of the HUD could be drawn out of place while it slid away or back for a Hands-On Vanilla scene, like a horse's inventory (or another Diegesis scene).
