@@ -31,7 +31,6 @@ public final class HudPositionMover {
      * icons in the food overlay's Pre and Post, so it moves with them.
      */
     private static final Map<ResourceLocation, HudPiece> MOVED_OVERLAYS = Map.ofEntries(
-            Map.entry(VanillaGuiOverlay.JUMP_BAR.id(), HudPiece.XP),
             Map.entry(VanillaGuiOverlay.ARMOR_LEVEL.id(), HudPiece.ARMOR),
             // Vanilla stacks air and mount health (which replaces food while riding) on the food side.
             Map.entry(VanillaGuiOverlay.FOOD_LEVEL.id(), HudPiece.HUNGER),

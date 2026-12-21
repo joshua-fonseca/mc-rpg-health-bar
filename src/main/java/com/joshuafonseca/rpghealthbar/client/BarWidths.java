@@ -102,11 +102,6 @@ public final class BarWidths {
         return preset(HudPiece.XP) == BarSize.HALF ? HALF_XP_CELLS : VANILLA_XP_CELLS;
     }
 
-    /** Whether the XP bar isn't vanilla's length or spot, so the mod draws it. */
-    public static boolean customXp() {
-        return xpCells() != VANILLA_XP_CELLS || left(HudPiece.XP) != 0;
-    }
-
     /** How far left of its usual spot the bar starts, from dragging its left end; 0 with the preset width. */
     public static int left(HudPiece piece) {
         if (!advanced()) {

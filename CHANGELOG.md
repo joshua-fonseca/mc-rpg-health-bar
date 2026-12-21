@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Bug fixes:
+  - Fixed: on 1.20.1, with Double Hotbar, the jump bar was drawn too high while riding a horse, and chat, titles and other parts of the HUD too low.
   - Fixed: on 1.20.1, chat, titles and other parts of the HUD could be drawn out of place with a mod that leaves its own HUD shift in place for a while.
 
 ## 2.2.1 (2026-12-13), 1.20.1 only

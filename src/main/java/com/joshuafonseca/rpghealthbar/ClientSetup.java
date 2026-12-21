@@ -132,8 +132,9 @@ final class ClientSetup {
         // display that replaces them, like Confluence's. Otherwise ours replaces both.
         boolean armorReplaced = ClientConfig.ARMOR_MODE.get() != HalfBarMode.VANILLA;
         boolean hungerReplaced = ClientConfig.HUNGER_MODE.get() != HalfBarMode.VANILLA;
-        if (id.equals(VanillaGuiOverlay.JUMP_BAR.id()) && BarWidths.customXp()) {
-            // Not vanilla's length or spot: drawn here instead, at its place in the set.
+        if (id.equals(VanillaGuiOverlay.JUMP_BAR.id())) {
+            // Drawn here instead, at its place and length in the set. Never by vanilla: a mod that starts
+            // a shift as vanilla draws it, to undo in a later overlay, would lose it when ours is popped.
             drawJumpBar(event.getGuiGraphics());
             event.setCanceled(true);
             return;
