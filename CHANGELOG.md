@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.2 (2026-12-20), 1.20.1 only
 
 - Bug fixes:
   - Fixed: on 1.20.1, with Double Hotbar, the jump bar was drawn too high while riding a horse, and chat, titles and other parts of the HUD too low.
