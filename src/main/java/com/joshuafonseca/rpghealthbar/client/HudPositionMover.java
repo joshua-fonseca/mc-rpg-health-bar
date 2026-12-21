@@ -47,11 +47,11 @@ public final class HudPositionMover {
             Map.entry(ConfluenceCompat.FOOD_LAYER, HudPiece.HUNGER));
 
     /**
-     * The pose Pre pushed, until it's popped; or null. Normally popped in Post, but it outlives the
-     * layer if another mod cancelled it after us (no Post) or still has its own pose on top.
+     * The poses Pre pushed this frame that we haven't popped. Normally popped in Post, but one outlives
+     * its layer if another mod cancelled the layer after us (no Post) or still has its own pose on top.
+     * A pose another mod popped for us stays listed, unused, until the next frame.
      */
-    @Nullable
-    private static PoseStack.Pose pushed;
+    private static final List<PoseStack.Pose> pushed = new ArrayList<>();
     /**
      * Vanilla draws the level's digits at guiHeight - 35 to - 29; the XP bar spans guiHeight - 29 to - 24.
      * Moving the digits down 5px centers them on the bar vertically.
@@ -90,32 +90,30 @@ public final class HudPositionMover {
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
-        pushed = null;
+        pushed.clear();
         rightHeightBefore = -1;
         rightHeightBeforeThirst = -1;
     }
 
     /**
-     * Undoes a shift the last layer left behind. Registered at the highest priority, also for
-     * cancelled layers, so it runs before anything is pushed for the next one.
+     * Undoes shifts earlier layers left behind, once no other mod's pose is on top of them. Registered
+     * at the highest priority, also for cancelled layers, to run before mods push for the next one.
      */
     public static void settle(RenderGuiLayerEvent.Pre event) {
         pop(event.getGuiGraphics());
-        pushed = null;
         rightHeightBefore = -1;
         rightHeightBeforeThirst = -1;
     }
 
     private static void push(GuiGraphics graphics) {
         graphics.pose().pushPose();
-        pushed = graphics.pose().last();
+        pushed.add(graphics.pose().last());
     }
 
-    /** Pops our pose if it's on top. Never another mod's, and not again if a mod already removed ours. */
+    /** Pops our poses off the top. Never another mod's, and not again if a mod already removed ours. */
     private static void pop(GuiGraphics graphics) {
-        if (pushed != null && graphics.pose().last() == pushed) {
+        while (!pushed.isEmpty() && pushed.remove(graphics.pose().last())) {
             graphics.pose().popPose();
-            pushed = null;
         }
     }
 

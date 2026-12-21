@@ -62,6 +62,8 @@ public class RpgHealthBar {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RpgHealthBar::hideVanillaLayers);
         // Lowest priority: only shift a layer if nothing else cancelled it.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onPre);
+        // Highest priority: ours was pushed last, so it's popped first, before mods that pop whatever is
+        // on top in Post, like Double Hotbar. What a mod draws in Post is therefore not shifted.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, HudPositionMover::onPost);
     }
 
