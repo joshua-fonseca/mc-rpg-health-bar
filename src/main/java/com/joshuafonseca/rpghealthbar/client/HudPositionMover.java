@@ -42,15 +42,12 @@ public final class HudPositionMover {
             Map.entry(ConfluenceCompat.ARMOR_LAYER, HudPiece.ARMOR),
             Map.entry(ConfluenceCompat.FOOD_LAYER, HudPiece.HUNGER));
 
-    /** The pose we pushed for the overlay rendering now, so Post only pops what Pre pushed; or null. */
-    @Nullable
-    private static PoseStack.Pose pushed;
     /**
-     * Our pose from the last overlay, if another mod pushed on top of it in Pre and pops only after
-     * our Post: popped once it's back on top, at the next overlay or the end of the HUD; or null.
+     * The poses we pushed this frame that we haven't popped. Normally popped in Post, but one outlives
+     * its overlay if another mod still has its own pose on top.
+     * A pose another mod popped for us stays listed, unused, until the next frame.
      */
-    @Nullable
-    private static PoseStack.Pose pending;
+    private static final List<PoseStack.Pose> pushed = new ArrayList<>();
 
     /** Vanilla's rows are 9px icons plus a 1px gap. */
     public static final int ROW_HEIGHT = 10;
@@ -84,47 +81,29 @@ public final class HudPositionMover {
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
-        pushed = null;
-        pending = null;
+        pushed.clear();
     }
 
     /** Called once the GUI has drawn, to pop a pose of ours that was still under another mod's. */
     public static void endFrame(GuiGraphics graphics) {
-        settle(graphics);
+        pop(graphics);
     }
 
     private static void push(GuiGraphics graphics) {
         graphics.pose().pushPose();
-        pushed = graphics.pose().last();
+        pushed.add(graphics.pose().last());
     }
 
-    /**
-     * Undoes our shift. Only our own pose is popped: with another mod's still on top of it, it's
-     * popped later by {@link #settle}; if a mod already removed it, it's left alone.
-     */
+    /** Pops our poses off the top. Never another mod's, and not again if a mod already removed ours. */
     private static void pop(GuiGraphics graphics) {
-        if (pushed == null) {
-            return;
-        }
-        if (graphics.pose().last() == pushed) {
-            graphics.pose().popPose();
-        } else {
-            pending = pushed;
-        }
-        pushed = null;
-    }
-
-    /** Pops our pose from the last overlay if it's back on top; drops it if it's gone. */
-    private static void settle(GuiGraphics graphics) {
-        if (pending != null && graphics.pose().last() == pending) {
+        while (!pushed.isEmpty() && pushed.remove(graphics.pose().last())) {
             graphics.pose().popPose();
         }
-        pending = null;
     }
 
     /** Registered at high priority, after replaced overlays are cancelled and before other mods draw on them. */
     public static void onPre(RenderGuiOverlayEvent.Pre event) {
-        settle(event.getGuiGraphics());
+        pop(event.getGuiGraphics());
         ResourceLocation id = event.getOverlay().id();
         if (id.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable() && ClientConfig.ENABLED.get()) {
             if (Minecraft.getInstance().gui instanceof ForgeGui gui) {
@@ -272,13 +251,14 @@ public final class HudPositionMover {
      * other mods give the text in Pre, and every row they reserve above the hotbar for it.
      */
     public static void onTextPre(RenderGuiOverlayEvent.Pre event) {
-        settle(event.getGuiGraphics());
         ResourceLocation id = event.getOverlay().id();
         boolean itemName = id.equals(VanillaGuiOverlay.ITEM_NAME.id());
         if (!itemName && !id.equals(VanillaGuiOverlay.RECORD_OVERLAY.id()) || !ClientConfig.ENABLED.get()) {
             return;
         }
         GuiGraphics graphics = event.getGuiGraphics();
+        // Not before the check above: other overlays are already shifted by now.
+        pop(graphics);
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
         // Placed vertically from scratch: an upward move another mod gave the text is applied from
         // vanilla's spot, and replaced. Horizontal moves are kept.
@@ -293,7 +273,7 @@ public final class HudPositionMover {
 
     /** A mod cancelled the overlay after we shifted it; Forge won't send Post, so undo it here. */
     public static void onCancelled(RenderGuiOverlayEvent.Pre event) {
-        if (event.isCanceled() && pushed != null) {
+        if (event.isCanceled()) {
             pop(event.getGuiGraphics());
             rightHeightBefore = -1;
             rightHeightBeforeThirst = -1;
