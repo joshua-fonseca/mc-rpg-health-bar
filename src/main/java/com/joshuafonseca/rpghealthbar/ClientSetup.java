@@ -1,22 +1,19 @@
 package com.joshuafonseca.rpghealthbar;
 
-import com.joshuafonseca.rpghealthbar.client.BarWidths;
 import com.joshuafonseca.rpghealthbar.client.HudLayer;
 import com.joshuafonseca.rpghealthbar.client.HudPosition;
 import com.joshuafonseca.rpghealthbar.client.HudPositionMover;
+import com.joshuafonseca.rpghealthbar.client.JumpBarOverlay;
 import com.joshuafonseca.rpghealthbar.client.MountHealthLayer;
 import com.joshuafonseca.rpghealthbar.client.XpBarOverlay;
-import com.joshuafonseca.rpghealthbar.client.XpBarRenderer;
 import com.joshuafonseca.rpghealthbar.client.screen.RpgConfigScreen;
 import com.joshuafonseca.rpghealthbar.compat.ConfluenceCompat;
 import com.joshuafonseca.rpghealthbar.compat.ManaSource;
 import com.joshuafonseca.rpghealthbar.compat.ThirstCompat;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.HalfBarMode;
-import com.joshuafonseca.rpghealthbar.config.HudPiece;
 import com.joshuafonseca.rpghealthbar.config.ThirstMode;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.client.ConfigScreenHandler;
@@ -80,6 +77,7 @@ final class ClientSetup {
         event.registerAbove(VanillaGuiOverlay.PLAYER_HEALTH.id(), "hud", new HudLayer());
         // Where vanilla's mount health is, before the air bubbles.
         event.registerAbove(VanillaGuiOverlay.MOUNT_HEALTH.id(), "mount_health", new MountHealthLayer());
+        event.registerAbove(VanillaGuiOverlay.JUMP_BAR.id(), "jump_bar", new JumpBarOverlay());
         // Vanilla draws the level above the XP bar in the same overlay; ours centers it on the bar.
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "experience_bar", new XpBarOverlay());
     }
@@ -132,16 +130,10 @@ final class ClientSetup {
         // display that replaces them, like Confluence's. Otherwise ours replaces both.
         boolean armorReplaced = ClientConfig.ARMOR_MODE.get() != HalfBarMode.VANILLA;
         boolean hungerReplaced = ClientConfig.HUNGER_MODE.get() != HalfBarMode.VANILLA;
-        if (id.equals(VanillaGuiOverlay.JUMP_BAR.id())) {
-            // Drawn here instead, at its place and length in the set. Never by vanilla: a mod that starts
-            // a shift as vanilla draws it, to undo in a later overlay, would lose it when ours is popped.
-            drawJumpBar(event.getGuiGraphics());
-            event.setCanceled(true);
-            return;
-        }
         if (id.equals(VanillaGuiOverlay.PLAYER_HEALTH.id())
-                // Ours draws it; see XpBarOverlay.
+                // Ours draw them; see XpBarOverlay and JumpBarOverlay.
                 || id.equals(VanillaGuiOverlay.EXPERIENCE_BAR.id())
+                || id.equals(VanillaGuiOverlay.JUMP_BAR.id())
                 || id.equals(ConfluenceCompat.HEALTH_LAYER)
                 || (id.equals(ConfluenceCompat.ARMOR_LAYER) && armorReplaced)
                 // Confluence draws its hunger while riding too, where vanilla shows mount health instead.
@@ -155,19 +147,5 @@ final class ClientSetup {
                 || hiddenByEditorView(id)) {
             event.setCanceled(true);
         }
-    }
-
-    /** The jump bar at the XP bar's length and place, as vanilla shows it (not with F1). */
-    private static void drawJumpBar(GuiGraphics graphics) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (!XpBarRenderer.jumpBarShown(minecraft) || minecraft.options.hideGui) {
-            return;
-        }
-        HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
-        HudPosition.Bounds xp = frame.pieceBounds().get(HudPiece.XP);
-        graphics.pose().pushPose();
-        HudPosition.moveTo(graphics.pose(), frame.pieceOffset(HudPiece.XP));
-        XpBarRenderer.renderJump(graphics, xp.left(), xp.top(), BarWidths.xpCells(), minecraft.player.jumpableVehicle());
-        graphics.pose().popPose();
     }
 }
