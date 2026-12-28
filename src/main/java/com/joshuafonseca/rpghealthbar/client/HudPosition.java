@@ -191,20 +191,42 @@ public final class HudPosition {
      * @param reset      whether every piece was put back to its default spot since they were last saved
      */
     public static void save(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown, Offset airDefault, boolean reset) {
+        Map<HudPiece, HudAnchor> anchors = allAnchors(pieces, screenWidth, screenHeight, shown, airDefault, reset);
+        for (HudPiece piece : HudPiece.values()) {
+            HudAnchor anchor = anchors.get(piece);
+            // Unmoved air is saved as such, so it goes where Air Bubbles/Mount HP says if that changes.
+            Offset stored = piece == HudPiece.AIR && pieces.get(piece).equals(airDefault) ? Offset.ZERO
+                    : pieces.get(piece).minus(anchorShift(anchor, screenWidth, screenHeight));
+            ClientConfig.setPiecePosition(piece, anchor, stored.x(), stored.y());
+        }
+        ClientConfig.savePositions();
+    }
+
+    /**
+     * The pieces after the screen changes size, as if they were saved before and loaded after: each
+     * keeps its distance from its anchor. The parameters are those of {@link #save}, for the old size.
+     */
+    public static Pieces resized(Pieces pieces, int oldWidth, int oldHeight, Map<HudPiece, Bounds> shown, Offset airDefault, boolean reset,
+                                 int screenWidth, int screenHeight) {
+        Map<HudPiece, Offset> shifts = new EnumMap<>(HudPiece.class);
+        allAnchors(pieces, oldWidth, oldHeight, shown, airDefault, reset).forEach((piece, anchor) -> shifts.put(piece,
+                pieces.get(piece).minus(anchorShift(anchor, oldWidth, oldHeight)).plus(anchorShift(anchor, screenWidth, screenHeight))));
+        return new Pieces(shifts);
+    }
+
+    /** The anchor every piece is measured from when saved, shown or not; see {@link #save}. */
+    private static Map<HudPiece, HudAnchor> allAnchors(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown,
+                                                       Offset airDefault, boolean reset) {
         Map<HudPiece, HudAnchor> anchors = anchors(pieces, screenWidth, screenHeight, shown);
         for (HudPiece piece : HudPiece.values()) {
             // The default spot is measured from the bottom center, so a hidden piece that was reset
             // stays there at any screen size.
-            HudAnchor anchor = anchors.getOrDefault(piece, reset ? HudAnchor.BOTTOM_CENTER : ClientConfig.pieceAnchor(piece));
-            Offset stored = pieces.get(piece).minus(anchorShift(anchor, screenWidth, screenHeight));
-            if (piece == HudPiece.AIR && pieces.get(piece).equals(airDefault)) {
-                // Saved as unmoved, so it goes where Air Bubbles/Mount HP says if that changes.
-                anchor = HudAnchor.BOTTOM_CENTER;
-                stored = Offset.ZERO;
-            }
-            ClientConfig.setPiecePosition(piece, anchor, stored.x(), stored.y());
+            anchors.putIfAbsent(piece, reset ? HudAnchor.BOTTOM_CENTER : ClientConfig.pieceAnchor(piece));
         }
-        ClientConfig.savePositions();
+        if (pieces.get(HudPiece.AIR).equals(airDefault)) {
+            anchors.put(HudPiece.AIR, HudAnchor.BOTTOM_CENTER);
+        }
+        return anchors;
     }
 
     /** Whether a piece's saved position is the untouched one. */

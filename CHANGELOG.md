@@ -5,6 +5,7 @@
 - Bug fixes:
   - Fixed: on 1.21.1, an XP bar or jump bar that wasn't its usual width still showed with the HUD hidden (F1).
   - Fixed: air bubbles and mount health were drawn over other mods' rows above hunger, like Confluence's soul.
+  - Fixed: resizing the window with the HUD Editor open moved a HUD that was put anywhere but the bottom center.
 
 ## 2.2.2 (2026-12-20), 1.20.1 only
 
