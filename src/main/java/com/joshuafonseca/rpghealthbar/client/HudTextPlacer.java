@@ -65,8 +65,13 @@ public final class HudTextPlacer {
 
     /** Vanilla's yShift: the taller of the two stacks of rows above the hotbar. */
     private static int rowsHeight() {
+        return rowsHeight(0);
+    }
+
+    /** The same, without {@code rightRows} of the food side's height. */
+    private static int rowsHeight(int rightRows) {
         Gui gui = Minecraft.getInstance().gui;
-        return Math.max(gui.leftHeight, gui.rightHeight);
+        return Math.max(gui.leftHeight, gui.rightHeight - rightRows);
     }
 
     /**
@@ -107,7 +112,12 @@ public final class HudTextPlacer {
      * XP bar or level, and {@code airRow}, whatever the player's state.
      */
     public static int sampleNameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, HudPosition.Bounds airRow) {
-        View view = new View(true, ClientConfig.xpBar() != XpBarMode.HIDDEN, false, previewView(screenHeight, frame).rowsHeight());
+        int rowsHeight = HudLayer.vanillaRowsStart(screenHeight, frame);
+        if (HudLayer.isVisible(Minecraft.getInstance())) {
+            // Other mods' rows count, but not the player's own air bubbles and mount health.
+            rowsHeight = Math.max(rowsHeight, rowsHeight(HudPositionMover.stackedRowsHeight()));
+        }
+        View view = new View(true, ClientConfig.xpBar() != XpBarMode.HIDDEN, false, rowsHeight);
         return nameTop(screenWidth, screenHeight, frame, 0, ClientConfig.ITEM_NAME_OFFSET.get(), view, List.of(airRow));
     }
 
