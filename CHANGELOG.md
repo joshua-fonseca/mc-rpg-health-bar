@@ -10,6 +10,7 @@
   - Fixed: air bubbles and mount health overlapped other mods' rows above hunger, like Confluence's soul.
   - Fixed: resizing the window with the HUD Editor open moved a HUD that was put anywhere but the bottom center.
   - Fixed: the HUD Editor didn't show hunger and thirst icons from the title screen or in creative, or the XP bar in creative or with the HUD hidden (F1), though they could be dragged.
+  - Fixed: with Hunger on Vertical or Hidden, setting both the health and XP bars to Half moved the whole HUD to the right if it had never been saved in the HUD Editor.
   - Fixed: while riding, the config screen's Hunger and Thirst Bar Height buttons opened the HUD Editor in Mount View, which doesn't show those bars.
 
 ## 2.2.2 (2026-12-20), 1.20.1 only

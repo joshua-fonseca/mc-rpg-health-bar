@@ -345,6 +345,9 @@ public final class HudPosition {
         Map<HudPiece, Bounds> set = new EnumMap<>(shown);
         // Newer than this layout: counting them would move everything else.
         set.keySet().removeIf(HudPosition::newerThanLayoutOne);
+        // The XP bar was always as long as the hotbar: counting it shorter would move everything too.
+        int hotbar = screenWidth / 2 - HudLayout.WIDTH / 2;
+        set.computeIfPresent(HudPiece.XP, (piece, box) -> new Bounds(hotbar, box.top(), hotbar + HudLayout.WIDTH, box.bottom()));
         Bounds bounds = union(placed(set, HudPosition::storedOffset).values());
         HudAnchor anchor = ClientConfig.ANCHOR.get();
         int left = anchor.x(screenWidth) - anchor.x(bounds.width()) + ClientConfig.OFFSET_X.get();
