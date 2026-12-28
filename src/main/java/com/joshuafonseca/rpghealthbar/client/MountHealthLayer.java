@@ -72,6 +72,6 @@ public class MountHealthLayer implements LayeredDraw.Layer {
         HudPosition.moveTo(graphics.pose(), HudPosition.Offset.ZERO);
         drawHearts(graphics, area.right(), area.top(), hearts, health);
         graphics.pose().popPose();
-        HudPositionMover.addDrawnRows(area);
+        HudPositionMover.countRows(graphics, area, false);
     }
 }

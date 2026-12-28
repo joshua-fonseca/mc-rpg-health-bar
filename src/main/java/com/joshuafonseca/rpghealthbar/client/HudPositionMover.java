@@ -90,9 +90,21 @@ public final class HudPositionMover {
         return drawnRows;
     }
 
-    /** Counts rows drawn away from the stack above the bars, for {@link #drawnRows}. */
-    static void addDrawnRows(HudPosition.Bounds area) {
-        drawnRows.add(area);
+    /**
+     * Makes room for air or mount health rows drawn at {@code area}. Where the next row stacked on the
+     * food side would go, or with {@code stacked}, they raise Gui.rightHeight so it goes above them.
+     * Rows drawn elsewhere take no room there, so other mods' rows and the held item's name don't leave
+     * a gap for them.
+     */
+    static void countRows(GuiGraphics graphics, HudPosition.Bounds area, boolean stacked) {
+        Gui gui = Minecraft.getInstance().gui;
+        int right = graphics.guiWidth() / 2 + HudLayout.WIDTH / 2;
+        int nextTop = graphics.guiHeight() - gui.rightHeight;
+        if (stacked || area.intersects(new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, nextTop, right, nextTop + HudLayout.ICON_ROW_HEIGHT))) {
+            gui.rightHeight = Math.max(gui.rightHeight, graphics.guiHeight() - area.top() + ROW_HEIGHT);
+        } else {
+            drawnRows.add(area);
+        }
     }
 
     /** Called as the GUI starts drawing. */
@@ -128,13 +140,19 @@ public final class HudPositionMover {
                 || (layer.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable());
     }
 
+    /** Whether the player put a piece somewhere itself, rather than leaving it or moving the whole set. */
+    public static boolean movedAlone(HudLayer.Frame frame, HudPiece piece) {
+        HudPosition.Offset offset = frame.pieceOffset(piece);
+        return !offset.equals(HudPosition.Offset.ZERO) && !offset.equals(frame.pieceOffset(HudPiece.HEALTH));
+    }
+
     /**
-     * Moves air or mount health rows still at their default spot above any other mod's rows drawn
-     * there, as vanilla would stack them. Ones the player moved stay where they were put.
+     * Moves air or mount health rows still at their spot in the set above any other mod's rows drawn
+     * there, as vanilla would stack them. Ones the player moved themselves stay where they were put.
      */
     private static HudPosition.Bounds clearOfOtherRows(HudLayer.Frame frame, HudPiece piece, HudPosition.Bounds area) {
         // Without a world nothing was drawn: these are left over from the last one.
-        if (Minecraft.getInstance().level == null || !frame.pieceOffset(piece).equals(HudPosition.Offset.ZERO)) {
+        if (Minecraft.getInstance().level == null || movedAlone(frame, piece)) {
             return area;
         }
         HudPosition.Bounds clear = area;
@@ -290,7 +308,7 @@ public final class HudPositionMover {
     /**
      * Where {@code rows} rows of mount health are drawn: from the mount piece upward, or downward with
      * Air Bubbles/Mount HP on Below, and moved back on screen if they'd reach past its edge or, until
-     * the piece is moved, above other mods' rows.
+     * the piece is moved on its own, above other mods' rows.
      */
     public static HudPosition.Bounds mountArea(HudLayer.Frame frame, int screenHeight, int rows) {
         HudPosition.Bounds first = frame.placed(HudPiece.MOUNT);
@@ -303,8 +321,8 @@ public final class HudPositionMover {
 
     /**
      * Where the air bubbles are drawn: at their piece, or past mount health's rows if those are in the
-     * way, above them or, with Air Bubbles/Mount HP on Below, under them. Until the piece is moved, also
-     * above other mods' rows.
+     * way, above them or, with Air Bubbles/Mount HP on Below, under them. Until the piece is moved on
+     * its own, also above other mods' rows.
      *
      * @param mount where mount health's rows are drawn, or null if they aren't
      */
@@ -364,16 +382,9 @@ public final class HudPositionMover {
         if (rightHeightBefore >= 0) {
             Gui gui = Minecraft.getInstance().gui;
             boolean drawn = gui.rightHeight != rightHeightBefore;
-            if (drawn && rowsStacked) {
-                int screenHeight = event.getGuiGraphics().guiHeight();
-                gui.rightHeight = Math.max(rightHeightBefore, screenHeight - rowsArea.top() + ROW_HEIGHT);
-            } else {
-                // Rows drawn elsewhere take no room above the bars, so rows stacked there (other
-                // mods') and the held item's name don't leave a gap for them.
-                if (drawn) {
-                    drawnRows.add(rowsArea);
-                }
-                gui.rightHeight = rightHeightBefore;
+            gui.rightHeight = rightHeightBefore;
+            if (drawn) {
+                countRows(event.getGuiGraphics(), rowsArea, rowsStacked);
             }
             rightHeightBefore = -1;
         }

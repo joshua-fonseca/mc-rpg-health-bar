@@ -660,9 +660,9 @@ public class HudEditScreen extends Screen {
             if (mode == Mode.ALL) {
                 moveAll(pieces, nudge);
             } else if (selected != null) {
-                // An unmoved piece may be drawn clear of others' rows; it's nudged from there.
-                HudPosition.Offset from = pieces.get(selected);
-                setPieces(pieces.with(selected, (from.equals(HudPosition.Offset.ZERO) ? drawnOffset(selected) : from).plus(nudge)));
+                // A piece not moved on its own may be drawn clear of others' rows; it's nudged from there.
+                HudPosition.Offset from = HudPositionMover.movedAlone(frame(), selected) ? pieces.get(selected) : drawnOffset(selected);
+                setPieces(pieces.with(selected, from.plus(nudge)));
             }
             return true;
         }
