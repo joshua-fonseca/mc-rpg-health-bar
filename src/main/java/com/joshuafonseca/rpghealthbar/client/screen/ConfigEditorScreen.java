@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -59,7 +60,7 @@ public class ConfigEditorScreen extends HudEditScreen {
         // Runs again on resize and when coming back from a prompt.
         double scroll = this.window != null ? this.window.list().getScrollAmount() : 0;
         this.draggingName = false;
-        this.window = new ConfigWindow(this.minecraft, this.width, this.height, this.window != null && this.window.isOpen(), this::placeControls);
+        this.window = new ConfigWindow(this.minecraft, this.width, this.height, this.window != null && this.window.isOpen());
         this.shownRepairs = ClientConfig.repairs();
         this.options.addTo(this.window.list(), false);
         this.window.list().setScrollAmount(scroll);
@@ -99,9 +100,10 @@ public class ConfigEditorScreen extends HudEditScreen {
         return new Defaults(frame.pieceBounds(), frame.airDefault());
     }
 
+    /** Below the closed window's first spot, wherever it is now: the controls only move for the HUD. */
     @Override
-    List<HudPosition.Bounds> obstacles() {
-        return List.of(this.window.bounds());
+    int controlsTopMargin() {
+        return ConfigWindow.FIRST_BOTTOM + ConfigWindow.MARGIN;
     }
 
     /** With the item name. */
@@ -153,8 +155,9 @@ public class ConfigEditorScreen extends HudEditScreen {
             this.shownDefaults = defaults();
         }
         boolean overWindow = this.window.isMouseOver(mouseX, mouseY);
-        // What's under the window doesn't react to the mouse.
-        super.render(graphics, overWindow ? -1 : mouseX, overWindow ? -1 : mouseY, partialTick);
+        // What's under the window doesn't react to the mouse, but a box being dragged goes on under it.
+        boolean hidden = overWindow && !isDraggingPieces();
+        super.render(graphics, hidden ? -1 : mouseX, hidden ? -1 : mouseY, partialTick);
         if (canEdit()) {
             Component name = ItemNameScreen.heldName(this.minecraft);
             HudPosition.Bounds box = nameBox();
@@ -170,8 +173,29 @@ public class ConfigEditorScreen extends HudEditScreen {
         this.window.render(graphics, mouseX, mouseY, partialTick);
     }
 
+    /** While the window's options are being used, the arrow keys go through those. */
+    @Override
+    boolean arrowsNudge() {
+        return !(this.window.isOpen() && getFocused() == this.window);
+    }
+
+    /** Unlike the plain HUD Editor, as the options are read here too. */
+    @Override
+    public boolean isPauseScreen() {
+        return true;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (getFocused() == this.window && !this.window.isMouseOver(mouseX, mouseY)) {
+            // Back to the HUD, and so are the arrow keys.
+            ComponentPath focused = getCurrentFocusPath();
+            if (focused != null) {
+                focused.applyFocus(false);
+            }
+            // Also when none of its options had the focus, as after using the scrollbar.
+            setFocused(null);
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && canEdit() && getChildAt(mouseX, mouseY).isEmpty() && nameBox().contains(mouseX, mouseY)) {
             this.draggingName = true;
             this.nameGrabY = mouseY;

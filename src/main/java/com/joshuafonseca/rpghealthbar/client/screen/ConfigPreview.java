@@ -117,6 +117,8 @@ final class ConfigPreview {
         int top = centerY - height / 2;
         graphics.fill(left, top, left + width, top + height, SCREEN_SHADE);
         graphics.renderOutline(left - 1, top - 1, width + 2, height + 2, SCREEN_OUTLINE);
+        // A bar made longer than this screen is cut off at its edge, like on the real one.
+        graphics.enableScissor(left, top, left + width, top + height);
         graphics.pose().pushPose();
         graphics.pose().translate(left, top, 0);
         graphics.pose().scale(scale, scale, 1);
@@ -148,6 +150,7 @@ final class ConfigPreview {
         graphics.drawCenteredString(font, Component.translatable("rpghealthbar.itemName.sample"), screenWidth / 2,
                 HudTextPlacer.sampleNameTop(screenWidth, screenHeight, frame, ClientConfig.ITEM_NAME_OFFSET.get(), List.of(air)), NAME_COLOR);
         graphics.pose().popPose();
+        graphics.disableScissor();
     }
 
     /** A partly filled XP bar at {@code xp}, with the sample level on it. */

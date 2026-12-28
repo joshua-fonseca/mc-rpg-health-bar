@@ -10,6 +10,7 @@ import com.joshuafonseca.rpghealthbar.client.XpBarOverlay;
 import com.joshuafonseca.rpghealthbar.client.XpBarRenderer;
 import com.joshuafonseca.rpghealthbar.compat.ThirstCompat;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
+import com.joshuafonseca.rpghealthbar.config.HudAnchor;
 import com.joshuafonseca.rpghealthbar.config.HudPiece;
 import com.joshuafonseca.rpghealthbar.config.ThirstMode;
 import com.joshuafonseca.rpghealthbar.config.XpBarMode;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -48,9 +50,10 @@ public class HudEditScreen extends Screen {
     private static final int BUTTONS_WIDTH = MODE_BUTTON_WIDTH + (BUTTON_WIDTH + BUTTON_GAP) * 3;
     private static final int VIEW_BUTTON_WIDTH = 100;
 
+    private static final int LINE_HEIGHT = 10;
     /** Title, hint and buttons; moved to whichever half of the screen the HUD isn't in. */
     private static final int CONTROLS_HEIGHT = 68;
-    private static final int LINE_HEIGHT = 10;
+
     /** A bar's end can be grabbed this far either side of it. */
     private static final int EDGE_MARGIN = 2;
     /** The system's resize cursors, shown over a bar's end; each made the first time it's needed. */
@@ -82,16 +85,10 @@ public class HudEditScreen extends Screen {
 
     private final Screen parent;
     private final List<AbstractButton> buttons = new ArrayList<>();
-    /** How far right of the screen's middle each of the buttons starts. */
-    private final List<Integer> buttonOffsets = new ArrayList<>();
     private int controlsTop;
-    /** The middle of the title, hints and buttons: the screen's, unless something else is in the way there. */
-    private int controlsCenter;
     /** Each piece's shift from its default spot; null until the screen size is known in init(). */
     @Nullable
     private HudPosition.Pieces pieces;
-    /** Where the air bubbles went until moved, when the pieces were last shown. */
-    private HudPosition.Offset airDefault = HudPosition.Offset.ZERO;
     /** The pieces as last moved, resized or reset by the player; null until then. */
     @Nullable
     private Edited edited;
@@ -102,8 +99,6 @@ public class HudEditScreen extends Screen {
     /** Whether the HUD is shown as while riding; null until first opened, then as the player is. */
     @Nullable
     private Boolean mountView;
-    /** Whether Reset was pressed, which also resets the pieces that aren't shown. */
-    private boolean wasReset;
     /** In {@link Mode#MULTI}, the picked pieces, which dragging one of them or the arrow keys move together. */
     private final Set<HudPiece> selected = EnumSet.noneOf(HudPiece.class);
     /** Whether a box is being dragged from where the mouse was pressed, to pick the pieces it touches. */
@@ -125,8 +120,15 @@ public class HudEditScreen extends Screen {
     /** The resize cursor being shown, or 0 for the normal one. */
     private long shownCursor;
 
-    /** Pieces, and the screen size they were placed on. */
-    private record Edited(HudPosition.Pieces pieces, int width, int height) {
+    /**
+     * Pieces, the screen size they were placed on, where unmoved air bubbles went then, and the anchor
+     * each piece was nearest, so one that's hidden by an option before saving still keeps its spot.
+     */
+    private record Edited(HudPosition.Pieces pieces, int width, int height, HudPosition.Offset airDefault, Map<HudPiece, HudAnchor> anchors) {
+        /** The pieces, with air bubbles that weren't moved where those go now. */
+        HudPosition.Pieces with(HudPosition.Offset newAirDefault) {
+            return pieces.get(HudPiece.AIR).equals(airDefault) ? pieces.with(HudPiece.AIR, newAirDefault) : pieces;
+        }
     }
 
     /** One end of a resizable bar; for an upright bar, its top, and {@code left} is false. */
@@ -179,9 +181,6 @@ public class HudEditScreen extends Screen {
                 })
                 .bounds(this.width / 2 - VIEW_BUTTON_WIDTH / 2, 0, VIEW_BUTTON_WIDTH, BUTTON_HEIGHT).build()));
 
-        buttonOffsets.clear();
-        buttons.forEach(button -> buttonOffsets.add(button.getX() - this.width / 2));
-
         if (sizes == null) {
             sizes = new EnumMap<>(BarWidths.saved());
         }
@@ -191,17 +190,8 @@ public class HudEditScreen extends Screen {
         dragging = false;
         boxing = false;
         resizing = null;
-        // The saved positions, or the player's changes where they'd be on this screen size once saved.
-        // Always from the last change itself, so resizing back and forth doesn't shift anything.
         // This also places the controls.
-        if (edited == null) {
-            HudPosition.setPreview(null);
-            showPieces(frame().pieces());
-        } else {
-            HudLayer.Frame old = HudLayer.Frame.preview(edited.width(), edited.height());
-            showPieces(HudPosition.resized(edited.pieces(), edited.width(), edited.height(), old.pieceBounds(), old.airDefault(), wasReset,
-                    this.width, this.height));
-        }
+        showSavedOrEdited();
     }
 
     /** The view the button switches to. */
@@ -244,52 +234,27 @@ public class HudEditScreen extends Screen {
 
     /**
      * Keeps the controls out of the way: in the half of the screen away from the HUD, or else at
-     * the other edge or in the middle, whichever covers the least of the pieces. Of the spots clear of
-     * those, one clear of {@link #obstacles} too, which may be right under or beside them.
+     * the other edge or in the middle, whichever covers the least of the pieces.
      */
     final void placeControls() {
         HudLayer.Frame frame = frame();
-        int top = CONTROLS_MARGIN;
+        int top = controlsTopMargin();
         int bottom = this.height - CONTROLS_MARGIN - controlsHeight();
         HudPosition.Bounds box = HudPosition.union(shownBounds(frame).values());
         boolean hudInTopHalf = (box.top() + box.bottom()) / 2 < this.height / 2;
-        List<Integer> tops = new ArrayList<>(List.of(hudInTopHalf ? bottom : top));
-        for (HudPosition.Bounds obstacle : obstacles()) {
-            if (obstacle.bottom() + CONTROLS_MARGIN <= bottom) {
-                tops.add(obstacle.bottom() + CONTROLS_MARGIN);
-            }
-        }
-        tops.add(hudInTopHalf ? top : bottom);
-        tops.add(this.height / 2 - controlsHeight() / 2);
-        List<Integer> centers = new ArrayList<>(List.of(this.width / 2));
-        int halfWidth = controlsWidth() / 2;
-        for (HudPosition.Bounds obstacle : obstacles()) {
-            if (this.width - obstacle.right() >= halfWidth * 2) {
-                centers.add((obstacle.right() + this.width) / 2);
-            }
-            if (obstacle.left() >= halfWidth * 2) {
-                centers.add(obstacle.left() / 2);
-            }
-        }
-        Collection<HudPosition.Bounds> hud = editedBounds(frame);
-        int leastHud = Integer.MAX_VALUE;
-        int leastObstacles = Integer.MAX_VALUE;
-        for (int center : centers) {
-            for (int y : tops) {
-                int coveredHud = coveredArea(hud, center, y);
-                int coveredObstacles = coveredArea(obstacles(), center, y);
-                if (coveredHud < leastHud || coveredHud == leastHud && coveredObstacles < leastObstacles) {
-                    leastHud = coveredHud;
-                    leastObstacles = coveredObstacles;
-                    controlsTop = y;
-                    controlsCenter = center;
-                }
+        int[] candidates = {hudInTopHalf ? bottom : top, hudInTopHalf ? top : bottom, this.height / 2 - controlsHeight() / 2};
+        controlsTop = candidates[0];
+        int least = coveredArea(frame, candidates[0]);
+        for (int i = 1; i < candidates.length && least > 0; i++) {
+            int covered = coveredArea(frame, candidates[i]);
+            if (covered < least) {
+                least = covered;
+                controlsTop = candidates[i];
             }
         }
         // The view button, added last, goes on a row under the others.
         for (int i = 0; i < buttons.size(); i++) {
             int rowsBelow = i == buttons.size() - 1 ? 0 : 1;
-            buttons.get(i).setX(controlsCenter + buttonOffsets.get(i));
             buttons.get(i).setY(controlsTop + controlsHeight() - BUTTON_HEIGHT - rowsBelow * (BUTTON_HEIGHT + BUTTON_GAP));
         }
     }
@@ -299,13 +264,18 @@ public class HudEditScreen extends Screen {
         return shownBounds(frame).values();
     }
 
-    /** What else the controls keep clear of, if they can do that without covering the HUD. */
-    List<HudPosition.Bounds> obstacles() {
-        return List.of();
+    /** The room above the controls when they're at the top. */
+    int controlsTopMargin() {
+        return CONTROLS_MARGIN;
     }
 
     /** Whether the HUD can be moved. Not while the mod is off, when it isn't shown. */
     boolean canEdit() {
+        return true;
+    }
+
+    /** Whether the arrow keys move the HUD, instead of going from button to button. */
+    boolean arrowsNudge() {
         return true;
     }
 
@@ -324,18 +294,14 @@ public class HudEditScreen extends Screen {
         return CONTROLS_HEIGHT + (BarWidths.advanced() ? LINE_HEIGHT : 0);
     }
 
-    /** As wide as the buttons, or the longest hint. */
-    private int controlsWidth() {
-        return Math.max(BUTTONS_WIDTH, Math.max(this.font.width(Component.translatable("rpghealthbar.edit.hint.multi")),
-                this.font.width(Component.translatable("rpghealthbar.edit.hint.resize"))));
-    }
-
-    /** How many pixels of the boxes the title, hint and buttons would cover with their middle at {@code center} and top at {@code y}. */
-    private int coveredArea(Collection<HudPosition.Bounds> boxes, int center, int y) {
-        int halfWidth = controlsWidth() / 2;
-        HudPosition.Bounds controls = new HudPosition.Bounds(center - halfWidth, y, center + halfWidth, y + controlsHeight());
+    /** How many pixels of the pieces the title, hint and buttons would cover with their top at {@code y}. */
+    private int coveredArea(HudLayer.Frame frame, int y) {
+        int halfWidth = Stream.of(".multi", ".resize", ".disabled")
+                .mapToInt(hint -> this.font.width(Component.translatable("rpghealthbar.edit.hint" + hint)))
+                .reduce(BUTTONS_WIDTH, Math::max) / 2;
+        HudPosition.Bounds controls = new HudPosition.Bounds(this.width / 2 - halfWidth, y, this.width / 2 + halfWidth, y + controlsHeight());
         int area = 0;
-        for (HudPosition.Bounds box : boxes) {
+        for (HudPosition.Bounds box : editedBounds(frame)) {
             int w = Math.min(box.right(), controls.right()) - Math.max(box.left(), controls.left());
             int h = Math.min(box.bottom(), controls.bottom()) - Math.max(box.top(), controls.top());
             if (w > 0 && h > 0) {
@@ -350,18 +316,25 @@ public class HudEditScreen extends Screen {
     }
 
     /**
-     * The settings changed while this is open, so pieces may have come, gone or moved by default:
-     * reads the saved positions again, or keeps the ones the player gave them here. Air bubbles that
-     * weren't moved go to their new default spot.
+     * Shows the saved positions, or the player's changes where they'd be on this screen size once
+     * saved. Always from the last change itself, so resizing the window or changing a setting back and
+     * forth doesn't shift anything. Air bubbles that weren't moved go to their default spot.
      */
-    final void settingsChanged() {
+    private void showSavedOrEdited() {
         if (edited == null) {
             HudPosition.setPreview(null);
             showPieces(frame().pieces());
-        } else {
-            boolean airUnmoved = pieces.get(HudPiece.AIR).equals(airDefault);
-            setPieces(airUnmoved ? pieces.with(HudPiece.AIR, frame().airDefault()) : pieces);
+            return;
         }
+        HudLayer.Frame old = HudLayer.Frame.preview(edited.width(), edited.height());
+        HudPosition.Pieces placed = onScreen(edited.with(old.airDefault()), old, edited.width(), edited.height());
+        showPieces(HudPosition.resized(placed, edited.width(), edited.height(), old.pieceBounds(), old.airDefault(), edited.anchors(),
+                this.width, this.height));
+    }
+
+    /** The settings changed while this is open, so pieces may have come, gone or moved by default. */
+    final void settingsChanged() {
+        showSavedOrEdited();
     }
 
     /** Whether the mouse is moving, resizing or picking pieces. */
@@ -378,26 +351,40 @@ public class HudEditScreen extends Screen {
     final void discardEdits() {
         edited = null;
         sizes = null;
-        wasReset = false;
         selected.clear();
     }
 
     /** Moves the pieces, as the player asked. */
     private void setPieces(HudPosition.Pieces requested) {
+        setPieces(requested, knownAnchors());
+    }
+
+    private void setPieces(HudPosition.Pieces requested, Map<HudPiece, HudAnchor> known) {
         showPieces(requested);
-        edited = new Edited(pieces, this.width, this.height);
+        HudLayer.Frame frame = frame();
+        edited = new Edited(pieces, this.width, this.height, frame.airDefault(),
+                HudPosition.anchors(pieces, this.width, this.height, frame.pieceBounds(), frame.airDefault(), known));
+    }
+
+    /** The anchor each piece had when last moved here, or else when last saved. */
+    private Map<HudPiece, HudAnchor> knownAnchors() {
+        return edited == null ? HudPosition.savedAnchors() : edited.anchors();
     }
 
     /** Shows the pieces where they'd be saved, each kept on screen. */
     private void showPieces(HudPosition.Pieces requested) {
-        HudPosition.Pieces clamped = requested;
-        for (Map.Entry<HudPiece, HudPosition.Bounds> entry : frame().pieceBounds().entrySet()) {
-            clamped = clamped.with(entry.getKey(), HudPosition.clamp(requested.get(entry.getKey()), this.width, this.height, entry.getValue()));
-        }
-        HudPosition.setPreview(clamped);
-        pieces = clamped;
-        airDefault = frame().airDefault();
+        pieces = onScreen(requested, frame(), this.width, this.height);
+        HudPosition.setPreview(pieces);
         placeControls();
+    }
+
+    /** The pieces, each kept on a screen of the given size. */
+    private static HudPosition.Pieces onScreen(HudPosition.Pieces requested, HudLayer.Frame frame, int width, int height) {
+        HudPosition.Pieces clamped = requested;
+        for (Map.Entry<HudPiece, HudPosition.Bounds> entry : frame.pieceBounds().entrySet()) {
+            clamped = clamped.with(entry.getKey(), HudPosition.clamp(requested.get(entry.getKey()), width, height, entry.getValue()));
+        }
+        return clamped;
     }
 
     /**
@@ -452,8 +439,8 @@ public class HudEditScreen extends Screen {
         if (BarWidths.advanced()) {
             sizes.replaceAll((piece, size) -> BarWidths.Size.PRESET);
         }
-        wasReset = true;
-        setPieces(frame().defaultPieces());
+        // Also resets the pieces that aren't shown.
+        setPieces(frame().defaultPieces(), HudPosition.defaultAnchors());
     }
 
     void save() {
@@ -472,7 +459,7 @@ public class HudEditScreen extends Screen {
         BarWidths.setPreview(sizes);
         BarWidths.save(sizes);
         HudLayer.Frame frame = frame();
-        HudPosition.save(pieces, this.width, this.height, frame.pieceBounds(), frame.airDefault(), wasReset);
+        HudPosition.save(pieces, this.width, this.height, frame.pieceBounds(), frame.airDefault(), knownAnchors());
         BarWidths.setPreview(null);
     }
 
@@ -509,10 +496,10 @@ public class HudEditScreen extends Screen {
         dropUnshown();
         HudLayer.Frame frame = frame();
 
-        graphics.drawCenteredString(this.font, this.title, controlsCenter, controlsTop, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, controlsTop, 0xFFFFFF);
         if (!canEdit()) {
             showResizeCursor(null);
-            graphics.drawCenteredString(this.font, Component.translatable("rpghealthbar.edit.hint.disabled"), controlsCenter, controlsTop + LINE_HEIGHT, 0xFFFFFF);
+            drawHint(graphics, ".disabled", 1);
             return;
         }
         HudPreview.drawIfHidden(graphics, this.minecraft, frame, showsHotbar(), mountView);
@@ -544,11 +531,16 @@ public class HudEditScreen extends Screen {
             }
         }
 
-        String hint = mode == Mode.ALL ? "rpghealthbar.edit.hint" : "rpghealthbar.edit.hint.multi";
-        graphics.drawCenteredString(this.font, Component.translatable(hint), controlsCenter, controlsTop + LINE_HEIGHT, 0xFFFFFF);
+        drawHint(graphics, mode == Mode.ALL ? "" : ".multi", 1);
         if (BarWidths.advanced()) {
-            graphics.drawCenteredString(this.font, Component.translatable("rpghealthbar.edit.hint.resize"), controlsCenter, controlsTop + LINE_HEIGHT * 2, 0xFFFFFF);
+            drawHint(graphics, ".resize", 2);
         }
+    }
+
+    /** Draws a hint, centered on the given line under the title. */
+    private void drawHint(GuiGraphics graphics, String name, int line) {
+        graphics.drawCenteredString(this.font, Component.translatable("rpghealthbar.edit.hint" + name), this.width / 2,
+                controlsTop + LINE_HEIGHT * line, 0xFFFFFF);
     }
 
     /** Sample icons for what the view shows but the game isn't drawing. */
@@ -838,7 +830,7 @@ public class HudEditScreen extends Screen {
             case GLFW.GLFW_KEY_DOWN -> step;
             default -> 0;
         };
-        if ((dx != 0 || dy != 0) && canEdit()) {
+        if ((dx != 0 || dy != 0) && canEdit() && arrowsNudge()) {
             dropUnshown();
             HudPosition.Offset nudge = new HudPosition.Offset(dx, dy);
             if (mode == Mode.ALL) {

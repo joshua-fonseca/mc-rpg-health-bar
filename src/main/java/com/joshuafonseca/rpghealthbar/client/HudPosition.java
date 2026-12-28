@@ -184,14 +184,15 @@ public final class HudPosition {
 
     /**
      * Saves every piece's position. Shown pieces are measured from the anchor nearest them (shared
-     * by pieces that touch); hidden ones keep the anchor they had, unless the positions were reset.
+     * by pieces that touch); hidden ones keep the anchor they had.
      *
      * @param shown      each shown piece at its default spot
      * @param airDefault where the air bubbles go from their box until they're moved
-     * @param reset      whether every piece was put back to its default spot since they were last saved
+     * @param known      the anchor each piece had, for the hidden ones
      */
-    public static void save(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown, Offset airDefault, boolean reset) {
-        Map<HudPiece, HudAnchor> anchors = allAnchors(pieces, screenWidth, screenHeight, shown, airDefault, reset);
+    public static void save(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown, Offset airDefault,
+                            Map<HudPiece, HudAnchor> known) {
+        Map<HudPiece, HudAnchor> anchors = anchors(pieces, screenWidth, screenHeight, shown, airDefault, known);
         for (HudPiece piece : HudPiece.values()) {
             HudAnchor anchor = anchors.get(piece);
             // Unmoved air is saved as such, so it goes where Air Bubbles/Mount HP says if that changes.
@@ -206,23 +207,37 @@ public final class HudPosition {
      * The pieces after the screen changes size, as if they were saved before and loaded after: each
      * keeps its distance from its anchor. The parameters are those of {@link #save}, for the old size.
      */
-    public static Pieces resized(Pieces pieces, int oldWidth, int oldHeight, Map<HudPiece, Bounds> shown, Offset airDefault, boolean reset,
-                                 int screenWidth, int screenHeight) {
+    public static Pieces resized(Pieces pieces, int oldWidth, int oldHeight, Map<HudPiece, Bounds> shown, Offset airDefault,
+                                 Map<HudPiece, HudAnchor> known, int screenWidth, int screenHeight) {
         Map<HudPiece, Offset> shifts = new EnumMap<>(HudPiece.class);
-        allAnchors(pieces, oldWidth, oldHeight, shown, airDefault, reset).forEach((piece, anchor) -> shifts.put(piece,
+        anchors(pieces, oldWidth, oldHeight, shown, airDefault, known).forEach((piece, anchor) -> shifts.put(piece,
                 pieces.get(piece).minus(anchorShift(anchor, oldWidth, oldHeight)).plus(anchorShift(anchor, screenWidth, screenHeight))));
         return new Pieces(shifts);
     }
 
-    /** The anchor every piece is measured from when saved, shown or not; see {@link #save}. */
-    private static Map<HudPiece, HudAnchor> allAnchors(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown,
-                                                       Offset airDefault, boolean reset) {
-        Map<HudPiece, HudAnchor> anchors = anchors(pieces, screenWidth, screenHeight, shown);
+    /** The anchor each piece was saved with. */
+    public static Map<HudPiece, HudAnchor> savedAnchors() {
+        Map<HudPiece, HudAnchor> anchors = new EnumMap<>(HudPiece.class);
         for (HudPiece piece : HudPiece.values()) {
-            // The default spot is measured from the bottom center, so a hidden piece that was reset
-            // stays there at any screen size.
-            anchors.putIfAbsent(piece, reset ? HudAnchor.BOTTOM_CENTER : ClientConfig.pieceAnchor(piece));
+            anchors.put(piece, ClientConfig.pieceAnchor(piece));
         }
+        return anchors;
+    }
+
+    /** The anchor the default spots are measured from, so a piece put back there stays there at any screen size. */
+    public static Map<HudPiece, HudAnchor> defaultAnchors() {
+        Map<HudPiece, HudAnchor> anchors = new EnumMap<>(HudPiece.class);
+        for (HudPiece piece : HudPiece.values()) {
+            anchors.put(piece, HudAnchor.BOTTOM_CENTER);
+        }
+        return anchors;
+    }
+
+    /** The anchor every piece is measured from when saved, shown or not; see {@link #save}. */
+    public static Map<HudPiece, HudAnchor> anchors(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown,
+                                                   Offset airDefault, Map<HudPiece, HudAnchor> known) {
+        Map<HudPiece, HudAnchor> anchors = new EnumMap<>(known);
+        anchors.putAll(shownAnchors(pieces, screenWidth, screenHeight, shown));
         if (pieces.get(HudPiece.AIR).equals(airDefault)) {
             anchors.put(HudPiece.AIR, HudAnchor.BOTTOM_CENTER);
         }
@@ -276,7 +291,7 @@ public final class HudPosition {
      * Groups shown pieces that touch (closer than {@link #TOUCHING_GAP}) and gives each group the
      * anchor nearest its center, so a group stays together when the screen size changes.
      */
-    private static Map<HudPiece, HudAnchor> anchors(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown) {
+    private static Map<HudPiece, HudAnchor> shownAnchors(Pieces pieces, int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown) {
         Map<HudPiece, Bounds> placed = placed(shown, pieces::get);
         List<HudPiece> keys = new ArrayList<>(placed.keySet());
         List<Bounds> boxes = new ArrayList<>(placed.values());
