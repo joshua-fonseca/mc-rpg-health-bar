@@ -3,6 +3,7 @@ package com.joshuafonseca.rpghealthbar.client.screen;
 import com.joshuafonseca.rpghealthbar.client.HudLayer;
 import com.joshuafonseca.rpghealthbar.client.HudTextPlacer;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
@@ -23,7 +24,7 @@ public class ItemNameScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int BUTTON_GAP = 4;
     /** The previewed name is lightened like the piece being dragged in HUD Editor. */
-    private static final int NAME_HIGHLIGHT = 0x30FFFFFF;
+    static final int NAME_HIGHLIGHT = 0x30FFFFFF;
     private static final int HINT_COLOR = 0xFFFFFF;
     /** Title, slider, buttons and three lines of tips. */
     private static final int CONTROLS_HEIGHT = 104;
@@ -49,7 +50,7 @@ public class ItemNameScreen extends Screen {
         int y = this.controlsTop + 14;
         this.slider = new HeightSlider(this.width / 2 - SLIDER_WIDTH / 2, y, SLIDER_WIDTH, BUTTON_HEIGHT,
                 this.slider != null ? this.slider.offset() : ClientConfig.ITEM_NAME_OFFSET.get());
-        this.slider.setTooltip(RpgConfigScreen.tooltip("itemNameOffset", "vanilla", "lower"));
+        this.slider.setTooltip(ConfigOptions.tooltip("itemNameOffset", "vanilla", "lower"));
         addRenderableWidget(this.slider);
         y += BUTTON_HEIGHT + BUTTON_GAP;
         int left = this.width / 2 - BUTTON_WIDTH - BUTTON_GAP / 2;
@@ -74,13 +75,7 @@ public class ItemNameScreen extends Screen {
 
         HudPreview.drawIfHidden(graphics, this.minecraft, frame, true, false);
 
-        Component name = Component.translatable("rpghealthbar.itemName.sample");
-        if (this.minecraft.player != null) {
-            ItemStack held = this.minecraft.player.getMainHandItem();
-            if (!held.isEmpty()) {
-                name = held.getHoverName();
-            }
-        }
+        Component name = heldName(this.minecraft);
         int top = HudTextPlacer.previewNameTop(this.width, this.height, frame, this.slider.offset());
         int nameWidth = this.font.width(name);
         int x = (this.width - nameWidth) / 2;
@@ -94,6 +89,12 @@ public class ItemNameScreen extends Screen {
         graphics.drawCenteredString(this.font, Component.translatable("rpghealthbar.itemName.values", String.valueOf(aboveHotbar)),
                 this.width / 2, tipsTop + 12, HINT_COLOR);
         graphics.drawCenteredString(this.font, Component.translatable("rpghealthbar.itemName.overlap"), this.width / 2, tipsTop + 24, HINT_COLOR);
+    }
+
+    /** The held item's name, or a sample with nothing held. */
+    static Component heldName(Minecraft minecraft) {
+        ItemStack held = minecraft.player != null ? minecraft.player.getMainHandItem() : ItemStack.EMPTY;
+        return held.isEmpty() ? Component.translatable("rpghealthbar.itemName.sample") : held.getHoverName();
     }
 
     @Override

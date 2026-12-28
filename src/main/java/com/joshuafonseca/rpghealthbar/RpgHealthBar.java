@@ -5,8 +5,9 @@ import com.joshuafonseca.rpghealthbar.client.HudLayer;
 import com.joshuafonseca.rpghealthbar.client.HudPosition;
 import com.joshuafonseca.rpghealthbar.client.XpBarRenderer;
 import com.joshuafonseca.rpghealthbar.client.HudPositionMover;
+import com.joshuafonseca.rpghealthbar.client.HudTextPlacer;
 import com.joshuafonseca.rpghealthbar.client.MountHealthLayer;
-import com.joshuafonseca.rpghealthbar.client.screen.RpgConfigScreen;
+import com.joshuafonseca.rpghealthbar.client.screen.ConfigScreens;
 import com.joshuafonseca.rpghealthbar.compat.AppleSkinCompat;
 import com.joshuafonseca.rpghealthbar.compat.ConfluenceCompat;
 import com.joshuafonseca.rpghealthbar.compat.ManaSource;
@@ -47,7 +48,7 @@ public class RpgHealthBar {
     public RpgHealthBar(IEventBus modEventBus, ModContainer modContainer) {
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         // Mods → RPG Health Bar → Config, also reachable from the pause menu's Mods button.
-        modContainer.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> new RpgConfigScreen(parent));
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> ConfigScreens.create(parent));
         modEventBus.addListener(RpgHealthBar::registerGuiLayers);
         // The HUD's layout and position are worked out once per frame, then shared by our layer and
         // the vanilla ones that move with it.
@@ -106,6 +107,10 @@ public class RpgHealthBar {
             return;
         }
         if (!ClientConfig.ENABLED.get()) {
+            return;
+        }
+        if (name.equals(VanillaGuiLayers.SELECTED_ITEM_NAME) && HudTextPlacer.isNameEdited()) {
+            event.setCanceled(true);
             return;
         }
         // Thirst Was Taken 2's droplets show only on Default; the thirst row still counts for the

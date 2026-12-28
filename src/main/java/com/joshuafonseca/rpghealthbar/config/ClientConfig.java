@@ -14,8 +14,13 @@ public final class ClientConfig {
             .translation("rpghealthbar.config.enabled")
             .define("enabled", true);
 
+    public static final ModConfigSpec.EnumValue<ConfigType> CONFIG_TYPE = BUILDER
+            .comment("What the mod's Config button opens. NEW: the HUD Editor, with every option in a window over it. LEGACY: a screen of options, with the HUD Editor as a page of its own.")
+            .translation("rpghealthbar.config.configType")
+            .defineEnum("configType", ConfigType.NEW);
+
     public static final ModConfigSpec.BooleanValue SHOW_PREVIEW = BUILDER
-            .comment("Whether the config screen shows a preview of the HUD beside its options. Set with the eye button by the screen's title.")
+            .comment("Whether the Legacy config screen shows a preview of the HUD beside its options. Set with the eye button by the screen's title.")
             .translation("rpghealthbar.config.preview")
             .define("showPreview", false);
 
@@ -340,7 +345,7 @@ public final class ClientConfig {
 
     /**
      * Puts every setting back to its default, as on a fresh install, HUD position and item name
-     * height included, and writes the config file. Whether the config screen shows the preview is kept.
+     * height included, and writes the config file. Whether the config screen shows the preview, and its type, are kept.
      */
     public static void resetToDefaults() {
         resetToDefaults(SPEC.getValues());
@@ -351,7 +356,8 @@ public final class ClientConfig {
         for (Object value : values.valueMap().values()) {
             if (value instanceof UnmodifiableConfig section) {
                 resetToDefaults(section);
-            } else if (value instanceof ModConfigSpec.ConfigValue<?> configValue && configValue != SHOW_PREVIEW) {
+            } else if (value instanceof ModConfigSpec.ConfigValue<?> configValue && configValue != SHOW_PREVIEW
+                    && configValue != CONFIG_TYPE) {
                 setDefault(configValue);
             }
         }

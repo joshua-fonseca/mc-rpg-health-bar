@@ -33,7 +33,19 @@ public final class HudTextPlacer {
     /** Vanilla draws the item name this much lower when the player can't be hurt (creative). */
     private static final int VANILLA_NAME_CREATIVE_DROP = 14;
 
+    /** While the HUD Editor shows the item name itself, to be dragged. */
+    private static boolean nameEdited;
+
     private HudTextPlacer() {
+    }
+
+    public static void setNameEdited(boolean edited) {
+        nameEdited = edited;
+    }
+
+    /** Whether the game's own item name is left out, as the HUD Editor shows one in its place. */
+    public static boolean isNameEdited() {
+        return nameEdited;
     }
 
     /** How much other mods raised the item name this frame; the action bar is kept clear of the same space. */
@@ -108,17 +120,20 @@ public final class HudTextPlacer {
     }
 
     /**
-     * Where the item name goes among the config screen's sample HUD, which always shows the bars, the
-     * XP bar or level, and {@code airRow}, whatever the player's state.
+     * Where the item name goes among a sample HUD, which always shows the bars, the XP bar or level,
+     * and {@code rows} of air bubbles or mount health, whatever the player's state.
+     *
+     * @param offset the Item Name Height
      */
-    public static int sampleNameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, HudPosition.Bounds airRow) {
+    public static int sampleNameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, int offset,
+                                    List<HudPosition.Bounds> rows) {
         int rowsHeight = HudLayer.vanillaRowsStart(screenHeight, frame);
         if (HudLayer.isVisible(Minecraft.getInstance())) {
             // Other mods' rows count, but not the player's own air bubbles and mount health.
             rowsHeight = Math.max(rowsHeight, rowsHeight(HudPositionMover.stackedRowsHeight()));
         }
         View view = new View(true, ClientConfig.xpBar() != XpBarMode.HIDDEN, false, rowsHeight);
-        return nameTop(screenWidth, screenHeight, frame, 0, ClientConfig.ITEM_NAME_OFFSET.get(), view, List.of(airRow));
+        return nameTop(screenWidth, screenHeight, frame, 0, offset, view, rows);
     }
 
     /** The Item Name Height that puts the name right above the hotbar, for the preview's tips. */
