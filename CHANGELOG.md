@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.0 (unreleased)
+## 2.3.0 (2026-12-28), 1.21.1 only
 
 - The **armor**, **hunger** and **thirst** bars can now be resized in **Advanced** edit mode, like the other bars: drag either end in the HUD Editor.
   - With one of them on Bar, the config screen lists its **Bar Width**, which opens the HUD Editor. Hunger and thirst on Vertical still have their **Bar Height** there.
