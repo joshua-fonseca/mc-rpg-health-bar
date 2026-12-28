@@ -38,7 +38,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private static final float LIST_HEIGHT_SHARE = 0.6F;
     private static final int MIN_LIST_HEIGHT = ConfigOptions.ROW_HEIGHT * 5;
     /** From the screen's corner, until it's moved. */
-    private static final int MARGIN = 4;
+    static final int MARGIN = 4;
+    /** Where the closed window ends until it's moved. */
+    static final int FIRST_BOTTOM = MARGIN + BAR_HEIGHT;
     /** The mouse can move this far with the bar pressed and still have clicked it. */
     private static final int CLICK_SLACK = 3;
 
@@ -59,8 +61,6 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private final Component title = Component.translatable("rpghealthbar.config.windowTitle");
     private final Bar bar;
     private final Options list;
-    /** After it's moved, opened or closed. */
-    private final Runnable moved;
     private boolean open;
     private int x;
     private int y;
@@ -72,10 +72,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private int grabX;
     private int grabY;
 
-    ConfigWindow(Minecraft minecraft, int screenWidth, int screenHeight, boolean open, Runnable moved) {
+    ConfigWindow(Minecraft minecraft, int screenWidth, int screenHeight, boolean open) {
         this.screenWidth = screenWidth;
         this.screenHeight = screenHeight;
-        this.moved = moved;
         this.open = open;
         this.bar = new Bar();
         int height = Mth.clamp(Math.round(screenHeight * LIST_HEIGHT_SHARE), MIN_LIST_HEIGHT, Math.max(MIN_LIST_HEIGHT, screenHeight - BAR_HEIGHT - 2));
@@ -116,7 +115,6 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         this.open = !this.open;
         setFocused(this.bar);
         place();
-        this.moved.run();
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
@@ -186,7 +184,6 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         }
         this.pressed = false;
         if (this.dragged) {
-            this.moved.run();
         } else {
             toggle();
         }
