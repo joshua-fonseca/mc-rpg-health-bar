@@ -29,7 +29,7 @@ A highly customizable, client-side GUI mod. Replaces the vanilla hearts with an 
 - **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar in place of the XP bar). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 - **Text position:** the numbers on the health and mana bars can sit on the left, right or center, or be turned off.
 - **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it, so you see each change without leaving the screen.
+- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it on the screen, so you see each change without leaving the screen.
 - **Everything in game:** changes show on the HUD as you make them, no restart. Save Settings keeps them, and leaving without saving asks first.
 
 </details>
