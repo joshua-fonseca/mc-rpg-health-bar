@@ -145,6 +145,12 @@ final class ConfigPreview {
         graphics.drawString(font, level, x, y, LEVEL_COLOR, false);
     }
 
+    /** A partly filled XP bar at {@code xp}, with the sample level on it. */
+    static void drawSampleXp(GuiGraphics graphics, Font font, HudPosition.Bounds xp) {
+        XpBarRenderer.drawXp(graphics, xp.left(), xp.top(), BarWidths.xpCells(), XP_PROGRESS_FRACTION);
+        drawSampleLevel(graphics, font, xp);
+    }
+
     /** The sample level on the XP bar at {@code xp}. */
     static void drawSampleLevel(GuiGraphics graphics, Font font, HudPosition.Bounds xp) {
         drawLevel(graphics, font, xp, LEVEL);
