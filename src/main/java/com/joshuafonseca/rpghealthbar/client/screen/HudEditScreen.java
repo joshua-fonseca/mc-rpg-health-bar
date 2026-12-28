@@ -190,8 +190,25 @@ public class HudEditScreen extends Screen {
     /** The pieces the current view shows, where they're drawn: mount health in place of hunger and thirst in Mount View. */
     private Map<HudPiece, HudPosition.Bounds> shownBounds(HudLayer.Frame frame) {
         Map<HudPiece, HudPosition.Bounds> shown = frame.placedBounds();
+        // Drawn clear of each other and of other mods' rows, which may not be right at their piece.
+        shown.put(HudPiece.MOUNT, HudPositionMover.mountArea(frame, this.height, 1));
+        shown.put(HudPiece.AIR, airArea(frame));
         shown.keySet().removeIf(piece -> !showsInView(piece));
         return shown;
+    }
+
+    /** Where the air bubbles are drawn: clear of the mount health the view shows, real or a sample. */
+    private HudPosition.Bounds airArea(HudLayer.Frame frame) {
+        int mountRows = HudPositionMover.mountShown(this.minecraft) ? HudPositionMover.mountRows(this.minecraft) : 1;
+        return HudPositionMover.airArea(frame, this.height, mountView ? HudPositionMover.mountArea(frame, this.height, mountRows) : null);
+    }
+
+    /** A piece's shift to where it's drawn. */
+    private HudPosition.Offset drawnOffset(HudPiece piece) {
+        HudLayer.Frame frame = frame();
+        HudPosition.Bounds drawn = shownBounds(frame).get(piece);
+        HudPosition.Bounds box = frame.pieceBounds().get(piece);
+        return new HudPosition.Offset(drawn.left() - box.left(), drawn.top() - box.top());
     }
 
     private boolean showsInView(HudPiece piece) {
@@ -388,7 +405,7 @@ public class HudEditScreen extends Screen {
                 XpBarRenderer.drawEmptyJump(graphics, xp.left(), xp.top(), BarWidths.xpCells());
             }
             if (!mountShown) {
-                HudPosition.Bounds mount = frame.placed(HudPiece.MOUNT);
+                HudPosition.Bounds mount = HudPositionMover.mountArea(frame, this.height, 1);
                 // A full row of hearts.
                 MountHealthLayer.drawHearts(graphics, mount.right(), mount.top(), 10, 20);
             }
@@ -417,10 +434,7 @@ public class HudEditScreen extends Screen {
             ConfigPreview.drawArmorIcons(graphics, frame.placed(HudPiece.ARMOR), 0);
         }
         if (!HudPositionMover.airShown(this.minecraft)) {
-            // Clear of the sample mount health, as the real bubbles would be.
-            HudPosition.Bounds mount = mountView
-                    ? HudPositionMover.mountArea(frame, this.height, mountShown ? HudPositionMover.mountRows(this.minecraft) : 1) : null;
-            HudPosition.Bounds air = HudPositionMover.airArea(frame, this.height, mount);
+            HudPosition.Bounds air = airArea(frame);
             ConfigPreview.drawAir(graphics, air.right(), air.top());
         }
     }
@@ -559,8 +573,9 @@ public class HudEditScreen extends Screen {
         if (piece != null) {
             selected = piece;
             dragging = true;
-            grabX = mouseX - pieces.get(piece).x();
-            grabY = mouseY - pieces.get(piece).y();
+            HudPosition.Offset from = drawnOffset(piece);
+            grabX = mouseX - from.x();
+            grabY = mouseY - from.y();
             return true;
         }
         return false;
@@ -629,7 +644,9 @@ public class HudEditScreen extends Screen {
             if (mode == Mode.ALL) {
                 moveAll(pieces, nudge);
             } else if (selected != null) {
-                setPieces(pieces.with(selected, pieces.get(selected).plus(nudge)));
+                // A piece not moved on its own may be drawn clear of others' rows; it's nudged from there.
+                HudPosition.Offset from = HudPositionMover.movedAlone(frame(), selected) ? pieces.get(selected) : drawnOffset(selected);
+                setPieces(pieces.with(selected, from.plus(nudge)));
             }
             return true;
         }

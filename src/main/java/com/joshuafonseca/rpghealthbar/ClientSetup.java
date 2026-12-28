@@ -47,6 +47,8 @@ final class ClientSetup {
             HudLayer.Frame.clearCurrent();
             HudPositionMover.newFrame();
         });
+        // First: undo shifts still left on the pose, and notice rows other mods drew in between.
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, HudPositionMover::settle);
         // Highest priority: hide replaced overlays before other mods' Pre listeners run, so a mod that
         // pushes the pose in Pre (and pops in Post) never pushes for an overlay that won't render.
         // Forge doesn't send Post for a cancelled overlay, and AppleSkin draws its hunger and health
@@ -55,10 +57,11 @@ final class ClientSetup {
         // Right after: shift the overlays that move with the set, before other mods (like AppleSkin)
         // draw on them in Pre, and undo it in Post once they've drawn.
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, HudPositionMover::onPre);
-        // The item name and action bar are placed last, once other mods have moved them or reserved
-        // rows above the hotbar for them.
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onTextPre);
+        // The item name, action bar, air bubbles and mount health are placed last, once other mods have
+        // moved the text, or drawn or reserved rows above the hotbar.
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onLastPre);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, HudPositionMover::onCancelled);
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, HudPositionMover::onDrawn);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, HudPositionMover::onPost);
         // After the last overlay, so a shift of ours that another mod's pose was still on top of is undone.
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (RenderGuiEvent.Post event) -> HudPositionMover.endFrame(event.getGuiGraphics()));

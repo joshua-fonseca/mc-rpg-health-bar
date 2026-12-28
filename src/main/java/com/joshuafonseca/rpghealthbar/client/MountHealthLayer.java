@@ -74,6 +74,6 @@ public class MountHealthLayer implements IGuiOverlay {
         HudPosition.moveTo(graphics.pose(), HudPosition.Offset.ZERO);
         drawHearts(graphics, area.right(), area.top(), hearts, health);
         graphics.pose().popPose();
-        HudPositionMover.addDrawnRows(area);
+        HudPositionMover.countRows(graphics, gui, area, false);
     }
 }

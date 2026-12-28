@@ -276,6 +276,7 @@ public class HudLayer implements IGuiOverlay {
     private static void placeVanillaRows(ForgeGui gui, int screenHeight, Frame frame) {
         gui.leftHeight = frame.vanillaArmor() ? inRow(screenHeight, frame) : aboveBars(screenHeight, frame);
         gui.rightHeight = frame.vanillaHunger() ? inRow(screenHeight, frame) : aboveBars(screenHeight, frame);
+        HudPositionMover.forgetOtherRows();
     }
 
     /**

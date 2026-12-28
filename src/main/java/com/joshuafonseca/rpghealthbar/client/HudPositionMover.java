@@ -1,5 +1,6 @@
 package com.joshuafonseca.rpghealthbar.client;
 
+import com.joshuafonseca.rpghealthbar.RpgHealthBar;
 import com.joshuafonseca.rpghealthbar.compat.ConfluenceCompat;
 import com.joshuafonseca.rpghealthbar.compat.ThirstCompat;
 import com.joshuafonseca.rpghealthbar.config.AirPosition;
@@ -20,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import org.joml.Matrix4f;
 
 /**
  * Places the vanilla HUD elements that belong to the movable set at the same offset as our bars,
@@ -52,7 +54,14 @@ public final class HudPositionMover {
     public static final int ROW_HEIGHT = 10;
     /** Where this frame's air and mount health rows were drawn, for those that took no room above the bars. */
     private static final List<HudPosition.Bounds> drawnRows = new ArrayList<>();
-    /** ForgeGui.rightHeight before an air or mount health overlay, or -1; see {@link #onPost}. */
+    /**
+     * Where other mods stacked rows of their own on the food side this frame, lowest first, known by
+     * ForgeGui.rightHeight growing outside the overlays we place; see {@link #clearOfOtherRows}.
+     */
+    private static final List<HudPosition.Bounds> otherRows = new ArrayList<>();
+    /** ForgeGui.rightHeight when last looked at; what it has grown since is another mod's row. */
+    private static int knownRightHeight;
+    /** ForgeGui.rightHeight before an air or mount health overlay, or -1; see {@link #onDrawn}. */
     private static int rightHeightBefore = -1;
     /** Where that overlay's rows are drawn, and whether they're where rows above the bars normally stack. */
     private static HudPosition.Bounds rowsArea;
@@ -72,15 +81,95 @@ public final class HudPositionMover {
         return drawnRows;
     }
 
-    /** Counts rows drawn away from the stack above the bars, for {@link #drawnRows}. */
-    static void addDrawnRows(HudPosition.Bounds area) {
-        drawnRows.add(area);
+    /**
+     * Makes room for air or mount health rows drawn at {@code area}. Where the next row stacked on the
+     * food side would go, or with {@code stacked}, they raise ForgeGui.rightHeight so it goes above them.
+     * Rows drawn elsewhere take no room there, so other mods' rows and the held item's name don't leave
+     * a gap for them.
+     */
+    static void countRows(GuiGraphics graphics, ForgeGui gui, HudPosition.Bounds area, boolean stacked) {
+        int right = graphics.guiWidth() / 2 + HudLayout.WIDTH / 2;
+        int nextTop = graphics.guiHeight() - gui.rightHeight;
+        if (stacked || area.intersects(new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, nextTop, right, nextTop + HudLayout.ICON_ROW_HEIGHT))) {
+            gui.rightHeight = Math.max(gui.rightHeight, graphics.guiHeight() - area.top() + ROW_HEIGHT);
+        } else {
+            drawnRows.add(area);
+        }
     }
 
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
+        forgetOtherRows();
         pushed.clear();
+        rightHeightBefore = -1;
+        rightHeightBeforeThirst = -1;
+    }
+
+    /** Called once our bars have set where rows stack from: anything stacked before that is beneath them. */
+    static void forgetOtherRows() {
+        otherRows.clear();
+        knownRightHeight = rightHeight();
+    }
+
+    private static int rightHeight() {
+        return Minecraft.getInstance().gui instanceof ForgeGui gui ? gui.rightHeight : 0;
+    }
+
+    /** Remembers where another mod drew, if ForgeGui.rightHeight grew since last looked at. */
+    private static void noteOtherRows(GuiGraphics graphics) {
+        int before = knownRightHeight;
+        knownRightHeight = rightHeight();
+        if (knownRightHeight > before) {
+            int right = graphics.guiWidth() / 2 + HudLayout.WIDTH / 2;
+            int firstTop = graphics.guiHeight() - before;
+            // Rows drawn in the Pre or Post of an overlay we shifted, like the food, moved along with it.
+            Matrix4f pose = graphics.pose().last().pose();
+            otherRows.add(new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, Math.min(firstTop, graphics.guiHeight() - knownRightHeight + ROW_HEIGHT),
+                    right, firstTop + HudLayout.ICON_ROW_HEIGHT).offset(new HudPosition.Offset(Math.round(pose.m30()), Math.round(pose.m31()))));
+        }
+    }
+
+    /** Whether we account for the rows an overlay draws: those we place, or draw ourselves. */
+    private static boolean placesRows(ResourceLocation overlay) {
+        return MOVED_OVERLAYS.containsKey(overlay) || overlay.getNamespace().equals(RpgHealthBar.MODID)
+                || (overlay.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable());
+    }
+
+    /** Whether the player put a piece somewhere itself, rather than leaving it or moving the whole set. */
+    public static boolean movedAlone(HudLayer.Frame frame, HudPiece piece) {
+        HudPosition.Offset offset = frame.pieceOffset(piece);
+        return !offset.equals(HudPosition.Offset.ZERO) && !offset.equals(frame.pieceOffset(HudPiece.HEALTH));
+    }
+
+    /**
+     * Moves air or mount health rows still at their spot in the set above any other mod's rows drawn
+     * there, as vanilla would stack them. Ones the player moved themselves stay where they were put.
+     */
+    private static HudPosition.Bounds clearOfOtherRows(HudLayer.Frame frame, HudPiece piece, HudPosition.Bounds area) {
+        // Without a world nothing was drawn: these are left over from the last one.
+        if (Minecraft.getInstance().level == null || movedAlone(frame, piece)) {
+            return area;
+        }
+        HudPosition.Bounds clear = area;
+        for (HudPosition.Bounds row : otherRows) {
+            if (clear.intersects(row)) {
+                int gap = ROW_HEIGHT - HudLayout.ICON_ROW_HEIGHT;
+                clear = clear.offset(new HudPosition.Offset(0, row.top() - gap - clear.bottom()));
+            }
+        }
+        return clear.top() >= 0 ? clear : area;
+    }
+
+    /**
+     * Undoes shifts earlier overlays left behind, once no other mod's pose is on top of them. Registered
+     * at the highest priority, also for cancelled overlays, to run before mods push for the next one.
+     */
+    public static void settle(RenderGuiOverlayEvent.Pre event) {
+        pop(event.getGuiGraphics());
+        noteOtherRows(event.getGuiGraphics());
+        rightHeightBefore = -1;
+        rightHeightBeforeThirst = -1;
     }
 
     /** Called once the GUI has drawn, to pop a pose of ours that was still under another mod's. */
@@ -100,6 +189,11 @@ public final class HudPositionMover {
         }
     }
 
+    /** Air and mount health, placed in {@link #onLastPre}; the rest of the moved overlays are shifted in {@link #onPre}. */
+    private static boolean isRows(@Nullable HudPiece piece) {
+        return piece == HudPiece.AIR || piece == HudPiece.MOUNT;
+    }
+
     /** Registered at high priority, after replaced overlays are cancelled and before other mods draw on them. */
     public static void onPre(RenderGuiOverlayEvent.Pre event) {
         pop(event.getGuiGraphics());
@@ -111,16 +205,13 @@ public final class HudPositionMover {
             return;
         }
         HudPiece piece = MOVED_OVERLAYS.get(id);
-        if (piece == null || !ClientConfig.ENABLED.get()) {
+        if (piece == null || isRows(piece) || !ClientConfig.ENABLED.get()) {
             return;
         }
         GuiGraphics graphics = event.getGuiGraphics();
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
         push(graphics);
         HudPosition.moveTo(graphics.pose(), frame.pieceOffset(piece));
-        if ((piece == HudPiece.AIR || piece == HudPiece.MOUNT) && Minecraft.getInstance().gui instanceof ForgeGui gui) {
-            placeRows(graphics, gui, frame, piece);
-        }
     }
 
     /**
@@ -149,6 +240,8 @@ public final class HudPositionMover {
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
         if (frame.pieceBounds().containsKey(HudPiece.THIRST) && HudLayer.isVisible(Minecraft.getInstance())) {
             gui.rightHeight = Math.max(rightHeight, HudLayer.vanillaRowsStart(graphics.guiHeight(), frame));
+            // Our row, not another mod's.
+            knownRightHeight = gui.rightHeight;
         }
     }
 
@@ -178,7 +271,8 @@ public final class HudPositionMover {
 
     /**
      * Where {@code rows} rows of mount health are drawn: from the mount piece upward, or downward with
-     * Air Bubbles/Mount HP on Below, and moved back on screen if they'd reach past its edge.
+     * Air Bubbles/Mount HP on Below, and moved back on screen if they'd reach past its edge or, until
+     * the piece is moved on its own, above other mods' rows.
      */
     public static HudPosition.Bounds mountArea(HudLayer.Frame frame, int screenHeight, int rows) {
         HudPosition.Bounds first = frame.placed(HudPiece.MOUNT);
@@ -186,17 +280,18 @@ public final class HudPositionMover {
         int top = ClientConfig.AIR_POSITION.get() == AirPosition.BELOW ? first.top() : first.top() - extra;
         int height = first.height() + extra;
         top = Math.max(0, Math.min(top, screenHeight - height));
-        return new HudPosition.Bounds(first.left(), top, first.right(), top + height);
+        return clearOfOtherRows(frame, HudPiece.MOUNT, new HudPosition.Bounds(first.left(), top, first.right(), top + height));
     }
 
     /**
      * Where the air bubbles are drawn: at their piece, or past mount health's rows if those are in the
-     * way, above them or, with Air Bubbles/Mount HP on Below, under them.
+     * way, above them or, with Air Bubbles/Mount HP on Below, under them. Until the piece is moved on
+     * its own, also above other mods' rows.
      *
      * @param mount where mount health's rows are drawn, or null if they aren't
      */
     public static HudPosition.Bounds airArea(HudLayer.Frame frame, int screenHeight, @Nullable HudPosition.Bounds mount) {
-        HudPosition.Bounds air = frame.placed(HudPiece.AIR);
+        HudPosition.Bounds air = clearOfOtherRows(frame, HudPiece.AIR, frame.placed(HudPiece.AIR));
         if (mount == null || !air.intersects(mount)) {
             return air;
         }
@@ -206,7 +301,8 @@ public final class HudPositionMover {
         boolean down = ClientConfig.AIR_POSITION.get() == AirPosition.BELOW;
         // The other way if there's no room.
         int top = down ? (below + air.height() <= screenHeight ? below : above) : (above >= 0 ? above : below);
-        return new HudPosition.Bounds(air.left(), top, air.right(), top + air.height());
+        HudPosition.Bounds area = new HudPosition.Bounds(air.left(), top, air.right(), top + air.height());
+        return top < air.top() ? clearOfOtherRows(frame, HudPiece.AIR, area) : area;
     }
 
     /** How many rows of mount health the player's mount has; 0 without a mount whose health is shown. */
@@ -246,19 +342,31 @@ public final class HudPositionMover {
     }
 
     /**
-     * Places the item name and action bar. Registered at the lowest priority, so it sees every move
-     * other mods give the text in Pre, and every row they reserve above the hotbar for it.
+     * Places the item name, the action bar, and the air and mount health rows. Registered at the lowest
+     * priority, so it sees every move other mods give the text in Pre, and every row they draw or
+     * reserve above the hotbar.
      */
-    public static void onTextPre(RenderGuiOverlayEvent.Pre event) {
+    public static void onLastPre(RenderGuiOverlayEvent.Pre event) {
+        GuiGraphics graphics = event.getGuiGraphics();
+        noteOtherRows(graphics);
         ResourceLocation id = event.getOverlay().id();
+        HudPiece piece = MOVED_OVERLAYS.get(id);
         boolean itemName = id.equals(VanillaGuiOverlay.ITEM_NAME.id());
-        if (!itemName && !id.equals(VanillaGuiOverlay.RECORD_OVERLAY.id()) || !ClientConfig.ENABLED.get()) {
+        boolean text = itemName || id.equals(VanillaGuiOverlay.RECORD_OVERLAY.id());
+        if (!text && !isRows(piece) || !ClientConfig.ENABLED.get()) {
             return;
         }
-        GuiGraphics graphics = event.getGuiGraphics();
         // Not before the check above: other overlays are already shifted by now.
         pop(graphics);
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
+        if (!text) {
+            push(graphics);
+            HudPosition.moveTo(graphics.pose(), frame.pieceOffset(piece));
+            if (Minecraft.getInstance().gui instanceof ForgeGui gui) {
+                placeRows(graphics, gui, frame, piece);
+            }
+            return;
+        }
         // Placed vertically from scratch: an upward move another mod gave the text is applied from
         // vanilla's spot, and replaced. Horizontal moves are kept.
         float foreignY = graphics.pose().last().pose().m31();
@@ -273,33 +381,46 @@ public final class HudPositionMover {
     /** A mod cancelled the overlay after we shifted it; Forge won't send Post, so undo it here. */
     public static void onCancelled(RenderGuiOverlayEvent.Pre event) {
         if (event.isCanceled()) {
+            // A mod may have drawn its own row instead.
+            noteOtherRows(event.getGuiGraphics());
             pop(event.getGuiGraphics());
             rightHeightBefore = -1;
             rightHeightBeforeThirst = -1;
         }
     }
 
-    /** Registered at the lowest priority, so mods drawing on the overlay in Post are shifted too. */
-    public static void onPost(RenderGuiOverlayEvent.Post event) {
-        if (rightHeightBefore >= 0 && Minecraft.getInstance().gui instanceof ForgeGui gui) {
-            boolean drawn = gui.rightHeight != rightHeightBefore;
-            if (drawn && rowsStacked) {
-                int screenHeight = event.getGuiGraphics().guiHeight();
-                gui.rightHeight = Math.max(rightHeightBefore, screenHeight - rowsArea.top() + ROW_HEIGHT);
-            } else {
-                // Rows drawn elsewhere take no room above the bars, so rows stacked there (other
-                // mods') and the held item's name don't leave a gap for them.
-                if (drawn) {
-                    drawnRows.add(rowsArea);
-                }
+    /**
+     * Registered at the highest priority, before other mods stack rows of their own in Post: counts the
+     * rows the overlay drew, and undoes the shift of air and mount health.
+     */
+    public static void onDrawn(RenderGuiOverlayEvent.Post event) {
+        GuiGraphics graphics = event.getGuiGraphics();
+        if (!placesRows(event.getOverlay().id())) {
+            noteOtherRows(graphics);
+        }
+        if (Minecraft.getInstance().gui instanceof ForgeGui gui) {
+            if (rightHeightBefore >= 0) {
+                boolean drawn = gui.rightHeight != rightHeightBefore;
                 gui.rightHeight = rightHeightBefore;
+                if (drawn) {
+                    countRows(graphics, gui, rowsArea, rowsStacked);
+                }
+            }
+            if (rightHeightBeforeThirst >= 0) {
+                keepThirstRow(graphics, gui, rightHeightBeforeThirst);
             }
         }
         rightHeightBefore = -1;
-        if (rightHeightBeforeThirst >= 0 && Minecraft.getInstance().gui instanceof ForgeGui gui) {
-            keepThirstRow(event.getGuiGraphics(), gui, rightHeightBeforeThirst);
-        }
         rightHeightBeforeThirst = -1;
+        knownRightHeight = rightHeight();
+        if (isRows(MOVED_OVERLAYS.get(event.getOverlay().id()))) {
+            pop(graphics);
+        }
+    }
+
+    /** Registered at the lowest priority, so mods drawing on the overlay in Post are shifted too. */
+    public static void onPost(RenderGuiOverlayEvent.Post event) {
+        noteOtherRows(event.getGuiGraphics());
         pop(event.getGuiGraphics());
     }
 }
