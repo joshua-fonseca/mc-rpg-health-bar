@@ -97,7 +97,7 @@ Selecting a spell via spell wheel, the mana bar blinks according to how much man
 
 #### Advanced mode: resizing bars in the HUD Editor
 
-![The HUD Editor in Advanced mode: the health bar shortened from its right end, the mana bar from its left, the XP bar made longer, and the vertical hunger and thirst bars made taller](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/resize-bars.png)
+![The HUD Editor in Advanced mode: the armor and health bars shortened from their right ends, the mana bar from its left, the hunger and XP bars made longer, and the vertical thirst bar made taller](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/resize-bars.png)
 
 #### Moving the whole HUD
 
