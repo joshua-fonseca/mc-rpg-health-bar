@@ -8,6 +8,7 @@ import com.joshuafonseca.rpghealthbar.client.HudPositionMover;
 import com.joshuafonseca.rpghealthbar.client.MountHealthLayer;
 import com.joshuafonseca.rpghealthbar.client.XpBarOverlay;
 import com.joshuafonseca.rpghealthbar.client.XpBarRenderer;
+import com.joshuafonseca.rpghealthbar.compat.ThirstCompat;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.HudPiece;
 import com.joshuafonseca.rpghealthbar.config.ThirstMode;
@@ -398,6 +399,8 @@ public class HudEditScreen extends Screen {
 
     /** Sample icons for what the view shows but the game isn't drawing. */
     private void drawSamples(GuiGraphics graphics, HudLayer.Frame frame) {
+        // Not in creative, with F1, or from the title screen.
+        boolean hudShown = HudLayer.isVisible(this.minecraft);
         boolean mountShown = HudPositionMover.mountShown(this.minecraft);
         if (mountView) {
             if (!XpBarRenderer.jumpBarShown(this.minecraft)) {
@@ -410,12 +413,17 @@ public class HudEditScreen extends Screen {
                 MountHealthLayer.drawHearts(graphics, mount.right(), mount.top(), 10, 20);
             }
         } else {
-            // Riding, the game draws no hunger or thirst icons.
-            if (mountShown && frame.vanillaHunger()) {
+            // Riding, the game draws no hunger or thirst icons either.
+            if (frame.vanillaHunger() && (!hudShown || mountShown)) {
                 ConfigPreview.drawHungerIcons(graphics, frame.placed(HudPiece.HUNGER));
             }
-            if (mountShown && frame.thirst() == ThirstMode.VANILLA) {
+            if (frame.thirst() == ThirstMode.VANILLA && !(hudShown && ThirstCompat.isShown(this.minecraft.player))) {
                 ConfigPreview.drawThirstIcons(graphics, frame.placed(HudPiece.THIRST));
+            }
+            // From the title screen, HudPreview draws it.
+            boolean xpDrawn = !this.minecraft.options.hideGui && XpBarRenderer.xpBarShown(this.minecraft);
+            if (ClientConfig.xpBar() == XpBarMode.SHOWN && this.minecraft.level != null && !xpDrawn && !XpBarRenderer.jumpBarShown(this.minecraft)) {
+                ConfigPreview.drawSampleXp(graphics, this.font, frame.placed(HudPiece.XP));
             }
             if (ClientConfig.xpBar() == XpBarMode.LEVEL_ONLY && !XpBarRenderer.jumpBarShown(this.minecraft)) {
                 // A shade where the bar would be, to grab it and drag its ends by, and the level over it.
@@ -429,7 +437,7 @@ public class HudEditScreen extends Screen {
             }
         }
         // Without armor no icons are drawn, which would leave nothing to see or aim at.
-        boolean armorDrawn = HudLayer.isVisible(this.minecraft) && this.minecraft.player.getArmorValue() > 0;
+        boolean armorDrawn = hudShown && this.minecraft.player.getArmorValue() > 0;
         if (frame.vanillaArmor() && !armorDrawn) {
             ConfigPreview.drawArmorIcons(graphics, frame.placed(HudPiece.ARMOR), 0);
         }
