@@ -157,7 +157,8 @@ public class RpgHealthBar {
     /** The XP bar, or the jump bar while riding, with the cells set in the HUD Editor; shown when vanilla's would be. */
     private static void drawXpBar(GuiGraphics graphics, boolean jump) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!(jump ? XpBarRenderer.jumpBarShown(minecraft) : XpBarRenderer.xpBarShown(minecraft))) {
+        // Layer events also fire with the HUD hidden (F1); vanilla's layers check for that as they draw.
+        if (minecraft.options.hideGui || !(jump ? XpBarRenderer.jumpBarShown(minecraft) : XpBarRenderer.xpBarShown(minecraft))) {
             return;
         }
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
