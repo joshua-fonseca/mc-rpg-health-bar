@@ -4,15 +4,17 @@ import com.joshuafonseca.rpghealthbar.compat.ManaSource;
 import com.joshuafonseca.rpghealthbar.config.BarSize;
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.EditMode;
+import com.joshuafonseca.rpghealthbar.config.HalfBarMode;
 import com.joshuafonseca.rpghealthbar.config.HudPiece;
+import com.joshuafonseca.rpghealthbar.config.ThirstMode;
 import java.util.EnumMap;
 import java.util.Map;
 import javax.annotation.Nullable;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * How wide the health, mana and XP bars are, and how tall the upright hunger and thirst bars. In
- * Simple edit mode, the presets (full or half; upright bars have one height); in Advanced, the sizes
+ * How wide the bars are, and how tall the upright hunger and thirst bars. In Simple edit mode, the
+ * presets (full or half; the armor, hunger and thirst bars have one size); in Advanced, the sizes
  * set by dragging the bars' ends in the HUD Editor, where a bar not resized yet keeps its preset.
  * <p>
  * Dragging a bar's left end also moves where it starts ({@link #left}). That's kept with the width,
@@ -22,7 +24,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * 1px rounded end on each side. Vanilla's 18 cells make it 182px, as wide as the hotbar.
  */
 public final class BarWidths {
-    /** The narrowest the health and mana bars can be made. */
+    /** The narrowest a bar other than the XP bar can be made. */
     public static final int MIN_WIDTH = 20;
     public static final int XP_CELL_WIDTH = 10;
     public static final int VANILLA_XP_CELLS = 18;
@@ -43,7 +45,7 @@ public final class BarWidths {
     /**
      * Where each resizable bar's size is stored: its custom width (cells for the XP bar, the height
      * for an upright bar), how far left its left end was dragged (not for upright bars), and its
-     * Simple mode preset (none for upright bars).
+     * Simple mode preset (none for the armor, hunger and thirst bars, which have one size there).
      */
     private record Settings(ModConfigSpec.IntValue width, @Nullable ModConfigSpec.IntValue left, @Nullable ModConfigSpec.EnumValue<BarSize> preset) {
     }
@@ -53,6 +55,9 @@ public final class BarWidths {
     private static Map<HudPiece, Settings> settings() {
         Map<HudPiece, Settings> settings = new EnumMap<>(HudPiece.class);
         settings.put(HudPiece.HEALTH, new Settings(ClientConfig.HEALTH_WIDTH, ClientConfig.HEALTH_LEFT, ClientConfig.HEALTH_SIZE));
+        settings.put(HudPiece.ARMOR, new Settings(ClientConfig.ARMOR_WIDTH, ClientConfig.ARMOR_LEFT, null));
+        settings.put(HudPiece.HUNGER, new Settings(ClientConfig.HUNGER_WIDTH, ClientConfig.HUNGER_LEFT, null));
+        settings.put(HudPiece.THIRST, new Settings(ClientConfig.THIRST_WIDTH, ClientConfig.THIRST_LEFT, null));
         for (ManaSource source : ManaSource.values()) {
             settings.put(source.piece(), new Settings(source.width(), source.left(), source.size()));
         }
@@ -69,9 +74,14 @@ public final class BarWidths {
     private BarWidths() {
     }
 
-    /** The pieces whose ends can be dragged in Advanced mode. */
+    /** Whether the piece's ends can be dragged in Advanced mode. Armor, hunger and thirst on Default are icons, which can't be resized. */
     public static boolean resizable(HudPiece piece) {
-        return SETTINGS.containsKey(piece);
+        return switch (piece) {
+            case ARMOR -> ClientConfig.ARMOR_MODE.get() == HalfBarMode.BAR;
+            case HUNGER -> ClientConfig.HUNGER_MODE.get() == HalfBarMode.BAR;
+            case THIRST -> ClientConfig.THIRST_MODE.get() == ThirstMode.BAR;
+            default -> SETTINGS.containsKey(piece);
+        };
     }
 
     public static boolean advanced() {
@@ -163,7 +173,9 @@ public final class BarWidths {
         });
     }
 
+    /** The width in Simple mode; always half for the armor, hunger and thirst bars. */
     private static BarSize preset(HudPiece piece) {
-        return SETTINGS.get(piece).preset().get();
+        ModConfigSpec.EnumValue<BarSize> preset = SETTINGS.get(piece).preset();
+        return preset == null ? BarSize.HALF : preset.get();
     }
 }

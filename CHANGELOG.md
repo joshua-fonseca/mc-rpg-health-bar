@@ -2,11 +2,15 @@
 
 ## 2.3.0 (unreleased)
 
+- The **armor**, **hunger** and **thirst** bars can now be resized in **Advanced** edit mode, like the other bars: drag either end in the HUD Editor.
+  - With one of them on Bar, the config screen lists its **Bar Width**, which opens the HUD Editor. Hunger and thirst on Vertical still have their **Bar Height** there.
+  - Simple mode keeps their usual width.
 - Bug fixes:
   - Fixed: on 1.21.1, an XP bar or jump bar that wasn't its usual width still showed with the HUD hidden (F1).
   - Fixed: air bubbles and mount health were drawn over other mods' rows above hunger, like Confluence's soul.
   - Fixed: resizing the window with the HUD Editor open moved a HUD that was put anywhere but the bottom center.
   - Fixed: the HUD Editor didn't show hunger and thirst icons from the title screen or in creative, or the XP bar in creative, though they could be dragged.
+  - Fixed: while riding, the config screen's Hunger and Thirst Bar Height buttons opened the HUD Editor in Mount View, which doesn't show those bars.
 
 ## 2.2.2 (2026-12-20), 1.20.1 only
 

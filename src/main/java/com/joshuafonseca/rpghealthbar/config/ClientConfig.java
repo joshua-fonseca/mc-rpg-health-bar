@@ -130,7 +130,8 @@ public final class ClientConfig {
             .translation("rpghealthbar.config.editMode")
             .defineEnum("editMode", EditMode.SIMPLE);
 
-    // Advanced widths: set in the HUD Editor. 0 keeps the preset (or vanilla's 18 cells for the XP bar).
+    // Advanced widths: set in the HUD Editor. 0 keeps the preset, or for the armor, hunger and thirst
+    // bars, which have none, their usual width.
     public static final ModConfigSpec.IntValue HEALTH_WIDTH = BUILDER
             .comment("Advanced only: width of the health bar in GUI pixels; 0 uses healthSize.")
             .translation("rpghealthbar.config.healthWidth")
@@ -150,6 +151,21 @@ public final class ClientConfig {
             .comment("Advanced only: width of Ars's mana bar in GUI pixels; 0 uses arsManaSize.")
             .translation("rpghealthbar.config.arsManaWidth")
             .defineInRange("arsManaWidth", 0, 0, 10000);
+
+    public static final ModConfigSpec.IntValue ARMOR_WIDTH = BUILDER
+            .comment("Advanced only: width of the armor bar, on Bar, in GUI pixels; 0 keeps the usual 90.")
+            .translation("rpghealthbar.config.armorWidth")
+            .defineInRange("armorWidth", 0, 0, 10000);
+
+    public static final ModConfigSpec.IntValue HUNGER_WIDTH = BUILDER
+            .comment("Advanced only: width of the hunger bar, on Bar, in GUI pixels; 0 keeps the usual 90.")
+            .translation("rpghealthbar.config.hungerWidth")
+            .defineInRange("hungerWidth", 0, 0, 10000);
+
+    public static final ModConfigSpec.IntValue THIRST_WIDTH = BUILDER
+            .comment("Advanced only: width of the thirst bar, on Bar, in GUI pixels; 0 keeps the usual 90.")
+            .translation("rpghealthbar.config.thirstWidth")
+            .defineInRange("thirstWidth", 0, 0, 10000);
 
     public static final ModConfigSpec.IntValue XP_CELLS = BUILDER
             .comment("Advanced only: how many cells long the XP bar is (vanilla's has 18); 0 uses xpSize.")
@@ -177,6 +193,21 @@ public final class ClientConfig {
             .comment("Advanced only: how far left of its usual spot Ars's mana bar starts, from dragging its left end in the HUD Editor.")
             .translation("rpghealthbar.config.arsManaLeft")
             .defineInRange("arsManaLeft", 0, -10000, 10000);
+
+    public static final ModConfigSpec.IntValue ARMOR_LEFT = BUILDER
+            .comment("Advanced only: how far left of its usual spot the armor bar starts, on Bar, from dragging its left end in the HUD Editor.")
+            .translation("rpghealthbar.config.armorLeft")
+            .defineInRange("armorLeft", 0, -10000, 10000);
+
+    public static final ModConfigSpec.IntValue HUNGER_LEFT = BUILDER
+            .comment("Advanced only: how far left of its usual spot the hunger bar starts, on Bar, from dragging its left end in the HUD Editor.")
+            .translation("rpghealthbar.config.hungerLeft")
+            .defineInRange("hungerLeft", 0, -10000, 10000);
+
+    public static final ModConfigSpec.IntValue THIRST_LEFT = BUILDER
+            .comment("Advanced only: how far left of its usual spot the thirst bar starts, on Bar, from dragging its left end in the HUD Editor.")
+            .translation("rpghealthbar.config.thirstLeft")
+            .defineInRange("thirstLeft", 0, -10000, 10000);
 
     public static final ModConfigSpec.IntValue XP_LEFT = BUILDER
             .comment("Advanced only: how far left of its usual spot the XP bar starts, from dragging its left end in the HUD Editor.")

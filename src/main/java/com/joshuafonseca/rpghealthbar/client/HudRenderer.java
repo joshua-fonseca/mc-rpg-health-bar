@@ -84,11 +84,11 @@ public final class HudRenderer {
         HudLayout layout = frame.layout();
         // Each bar keeps its own half when the other one isn't shown as a bar.
         if (frame.showArmor()) {
-            inPiece(graphics, pieces, HudPiece.ARMOR, () -> renderHalfBar(graphics, layout.x(), layout, values.armor() / MAX_ARMOR, ARMOR_COLOR));
+            inPiece(graphics, pieces, HudPiece.ARMOR, () -> renderArmorBar(graphics, layout, values.armor() / MAX_ARMOR));
         }
         if (frame.showHunger() && !mounted) {
             inPiece(graphics, pieces, HudPiece.HUNGER, () -> renderHungerBar(graphics, layout.hungerX(), layout.halfBarY(),
-                    HudLayout.HALF_BAR_WIDTH, HudLayout.HALF_BAR_HEIGHT, false, values));
+                    BarWidths.width(HudPiece.HUNGER), HudLayout.HALF_BAR_HEIGHT, false, values));
         }
         HudPosition.Bounds uprightHunger = frame.pieceBounds().get(HudPiece.HUNGER_VERTICAL);
         if (uprightHunger != null && !mounted) {
@@ -98,7 +98,7 @@ public final class HudRenderer {
         HudPiece thirstBar = frame.thirstBar();
         if (thirstBar != null && !mounted && frame.pieceBounds().containsKey(thirstBar) && values.thirst() != null) {
             HudPosition.Bounds box = frame.pieceBounds().get(thirstBar);
-            inPiece(graphics, pieces, thirstBar, () -> renderThirst(graphics, box, thirstBar == HudPiece.THIRST_VERTICAL, values));
+            inPiece(graphics, pieces, thirstBar, () -> renderThirst(graphics, layout, box, thirstBar == HudPiece.THIRST_VERTICAL, values));
         }
         inPiece(graphics, pieces, HudPiece.HEALTH, () -> renderHealth(graphics, font, layout, values, live));
         // Each mana bar in its own row from the layout, so one whose mana couldn't be read leaves
@@ -130,14 +130,14 @@ public final class HudRenderer {
         graphics.pose().popPose();
     }
 
-    private static void renderHalfBar(GuiGraphics graphics, int x, HudLayout layout, float fraction, int color) {
-        int y = layout.halfBarY();
-        BarRenderer.drawTrack(graphics, x, y, HudLayout.HALF_BAR_WIDTH, HudLayout.HALF_BAR_HEIGHT, false);
-        BarRenderer.drawFill(graphics, x, y, HudLayout.HALF_BAR_WIDTH, HudLayout.HALF_BAR_HEIGHT, false, fraction, color, false);
+    private static void renderArmorBar(GuiGraphics graphics, HudLayout layout, float fraction) {
+        int width = BarWidths.width(HudPiece.ARMOR);
+        BarRenderer.drawTrack(graphics, layout.x(), layout.halfBarY(), width, HudLayout.HALF_BAR_HEIGHT, false);
+        BarRenderer.drawFill(graphics, layout.x(), layout.halfBarY(), width, HudLayout.HALF_BAR_HEIGHT, false, fraction, ARMOR_COLOR, false);
     }
 
     /**
-     * The hunger bar, half-width or upright (framed), with AppleSkin's saturation outline and
+     * The hunger bar, thin or upright (framed), with AppleSkin's saturation outline and
      * held-food preview when it's installed.
      */
     private static void renderHungerBar(GuiGraphics graphics, int x, int y, int width, int height, boolean framed, HudValues values) {
@@ -175,14 +175,15 @@ public final class HudRenderer {
     }
 
     /**
-     * The thirst bar in {@code box}, with quenched outlined like saturation: a thin half bar, or
+     * The thirst bar in {@code box}, with quenched outlined like saturation: a thin bar, or
      * upright in the health bar's style, filling from the bottom, without the bright tip.
      */
-    private static void renderThirst(GuiGraphics graphics, HudPosition.Bounds box, boolean vertical, HudValues values) {
+    private static void renderThirst(GuiGraphics graphics, HudLayout layout, HudPosition.Bounds box, boolean vertical, HudValues values) {
         if (vertical) {
             upright(graphics, box, (length, thickness) -> renderThirstBar(graphics, 0, 0, length, thickness, true, values));
         } else {
-            renderThirstBar(graphics, box.left(), box.top(), box.width(), box.height(), false, values);
+            // From its usual start rather than the box's: inPiece moves it by how far its left end was dragged.
+            renderThirstBar(graphics, layout.hungerX(), box.top(), box.width(), box.height(), false, values);
         }
     }
 

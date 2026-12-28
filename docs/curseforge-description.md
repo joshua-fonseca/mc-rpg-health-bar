@@ -77,7 +77,7 @@ Selecting a spell via spell wheel, the mana bar blinks according to how much man
 *   **Move the HUD** by dragging it: can either move the whole set, or each piece (armor, hunger, thirst, health, each mana bar, XP bar, air bubbles, mount health) on its own. It stays in place when you change the window size or GUI scale.
 *   **Customize the bar sizes:**
     *   **Simple edit mode:** Comes with preset sizes for you to choose from (Full or half)
-    *   **Advanced edit mode:** For users who want even more customization, you can set the health, mana and XP bars to any width, and vertical hunger and thirst bars to any height, by dragging their ends in the HUD Editor.
+    *   **Advanced edit mode:** For users who want even more customization, you can set every bar to any width, and vertical hunger and thirst bars to any height, by dragging their ends in the HUD Editor.
 *   **Customize the text labels on the bars:**
     * For health and mana you can put their labels in the center or at either end, or hide it.
     * For the XP bar you can put the level number in the center or at either end, show **just the level number**, or hide the XP bar entirely.

@@ -30,8 +30,8 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * The HUD Editor. Drag the whole HUD set, or one piece of it, to a new position, then Save (or Esc)
- * or Cancel. In Advanced edit mode, dragging either end of the health, mana or XP bar resizes it
- * (the XP bar a cell at a time), and dragging the top of an upright hunger or thirst bar changes its
+ * or Cancel. In Advanced edit mode, dragging either end of a bar resizes it (the XP bar a cell at
+ * a time), and dragging the top of an upright hunger or thirst bar changes its
  * height. In a world the real HUD follows the drag; from the title screen a
  * preview is drawn instead. Mount View shows the HUD as it is while riding, to move mount health.
  */
@@ -121,10 +121,10 @@ public class HudEditScreen extends Screen {
         this.parent = parent;
     }
 
-    /** Opened in Mount View. */
-    static HudEditScreen mountView(Screen parent) {
+    /** Opened in Mount View, or in the normal view even while riding. */
+    static HudEditScreen inView(Screen parent, boolean mountView) {
         HudEditScreen screen = new HudEditScreen(parent);
-        screen.mountView = true;
+        screen.mountView = mountView;
         return screen;
     }
 
@@ -470,35 +470,40 @@ public class HudEditScreen extends Screen {
         }
     }
 
-    /** In Advanced mode, the end of a resizable bar under the cursor. */
+    /** In Advanced mode, the end of a resizable bar under the cursor; the nearest, as ends can be close together. */
     @Nullable
     private Edge edgeAt(double mouseX, double mouseY) {
         if (!BarWidths.advanced()) {
             return null;
         }
-        HudLayer.Frame frame = frame();
-        for (Map.Entry<HudPiece, HudPosition.Bounds> entry : shownBounds(frame).entrySet()) {
-            if (!BarWidths.resizable(entry.getKey())) {
-                continue;
-            }
+        Edge nearest = null;
+        double least = Double.MAX_VALUE;
+        for (Map.Entry<HudPiece, HudPosition.Bounds> entry : shownBounds(frame()).entrySet()) {
+            HudPiece piece = entry.getKey();
             HudPosition.Bounds box = entry.getValue();
-            if (entry.getKey().isUpright()) {
-                if (mouseX >= box.left() && mouseX < box.right() && Math.abs(mouseY - box.top()) <= EDGE_MARGIN) {
-                    return new Edge(entry.getKey(), false);
+            if (!BarWidths.resizable(piece)) {
+                continue;
+            }
+            // How far the cursor is from the end, and how far past the bar's sides.
+            boolean left = !piece.isUpright() && Math.abs(mouseX - box.left()) < Math.abs(mouseX - box.right());
+            double toEnd;
+            double aside;
+            if (piece.isUpright()) {
+                if (mouseX < box.left() || mouseX >= box.right()) {
+                    continue;
                 }
-                continue;
+                toEnd = Math.abs(mouseY - box.top());
+                aside = 0;
+            } else {
+                toEnd = Math.abs(mouseX - (left ? box.left() : box.right()));
+                aside = Math.max(0, Math.max(box.top() - mouseY, mouseY - box.bottom()));
             }
-            if (mouseY < box.top() - EDGE_MARGIN || mouseY >= box.bottom() + EDGE_MARGIN) {
-                continue;
-            }
-            if (Math.abs(mouseX - box.left()) <= EDGE_MARGIN) {
-                return new Edge(entry.getKey(), true);
-            }
-            if (Math.abs(mouseX - box.right()) <= EDGE_MARGIN) {
-                return new Edge(entry.getKey(), false);
+            if (toEnd <= EDGE_MARGIN && aside <= EDGE_MARGIN && toEnd + aside < least) {
+                least = toEnd + aside;
+                nearest = new Edge(piece, left);
             }
         }
-        return null;
+        return nearest;
     }
 
     /**

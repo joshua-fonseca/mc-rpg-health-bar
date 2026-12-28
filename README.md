@@ -67,11 +67,12 @@ Defaults are in bold:
 | Category | Option | Values |
 |---|---|---|
 |  | Mod State | **Enabled**, Disabled (a fully vanilla HUD; your settings are kept) |
-|  | Edit mode (top right) | **Simple** (preset widths), Advanced (the health, mana and XP bars' widths and the vertical bars' heights are set by dragging their ends in the HUD Editor, and the width options become Edit in HUD Editor buttons) |
+|  | Edit mode (top right) | **Simple** (preset widths), Advanced (every bar's width and the vertical bars' heights are set by dragging their ends in the HUD Editor, and the width options become Edit in HUD Editor buttons) |
 | **Armor + Hunger** | Armor | **Default** (armor icons, or another mod's armor display), Bar, Hidden |
 |  | Hunger | **Default** (hunger icons, or another mod's hunger display), Bar, Vertical (an upright bar beside the hotbar), Hidden |
 |  | Thirst (only with Thirst Was Taken 2) | **Default** (its droplet icons, above hunger), Bar (above the hunger bar), Vertical (an upright bar beside the hotbar), Hidden |
-|  | Hunger / Thirst Bar Height (Advanced only, for a Vertical bar) | Edit in HUD Editor: drag the top of the bar (**33**, one and a half times the hotbar's height) |
+|  | Armor / Hunger / Thirst Bar Width (Advanced only, with it on Bar) | Edit in HUD Editor: drag either end of the bar (**90**, just under half the hotbar's width) |
+|  | Hunger / Thirst Bar Height (Advanced only, with it on Vertical) | Edit in HUD Editor: drag the top of the bar (**33**, one and a half times the hotbar's height) |
 |  | Air Bubbles/Mount HP | **Above** (bubbles above hunger, mount health stacks upward), Below (bubbles under hunger, stacks downward) |
 | **Health** | Health Units | **HP** (20 for a full vanilla bar), Hearts (10) |
 |  | Absorption | **Separate** (`16+4/20`), Combined (`20/20`), Separate v2 (`16/20`, with `(+4)` at the bar's right end) |
