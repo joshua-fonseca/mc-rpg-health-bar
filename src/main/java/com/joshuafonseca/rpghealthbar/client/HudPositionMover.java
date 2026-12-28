@@ -1,5 +1,6 @@
 package com.joshuafonseca.rpghealthbar.client;
 
+import com.joshuafonseca.rpghealthbar.RpgHealthBar;
 import com.joshuafonseca.rpghealthbar.compat.AppleSkinCompat;
 import com.joshuafonseca.rpghealthbar.compat.ConfluenceCompat;
 import com.joshuafonseca.rpghealthbar.compat.ThirstCompat;
@@ -62,6 +63,13 @@ public final class HudPositionMover {
     public static final int ROW_HEIGHT = 10;
     /** Where this frame's air and mount health rows were drawn, for those that took no room above the bars. */
     private static final List<HudPosition.Bounds> drawnRows = new ArrayList<>();
+    /**
+     * Where other mods stacked rows of their own on the food side this frame, lowest first, known by
+     * Gui.rightHeight growing outside the layers we place; see {@link #clearOfOtherRows}.
+     */
+    private static final List<HudPosition.Bounds> otherRows = new ArrayList<>();
+    /** Gui.rightHeight when last looked at; what it has grown since is another mod's row. */
+    private static int knownRightHeight;
     /** Gui.rightHeight before an air or mount health layer, or -1; see {@link #onPost}. */
     private static int rightHeightBefore = -1;
     /** Where that layer's rows are drawn, and whether they're where rows above the bars normally stack. */
@@ -90,9 +98,53 @@ public final class HudPositionMover {
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
+        forgetOtherRows();
         pushed.clear();
         rightHeightBefore = -1;
         rightHeightBeforeThirst = -1;
+    }
+
+    /** Called once our bars have set where rows stack from: anything stacked before that is beneath them. */
+    static void forgetOtherRows() {
+        otherRows.clear();
+        knownRightHeight = Minecraft.getInstance().gui.rightHeight;
+    }
+
+    /** Remembers where another mod drew, if Gui.rightHeight grew since last looked at. */
+    private static void noteOtherRows(GuiGraphics graphics) {
+        int before = knownRightHeight;
+        knownRightHeight = Minecraft.getInstance().gui.rightHeight;
+        if (knownRightHeight > before) {
+            int right = graphics.guiWidth() / 2 + HudLayout.WIDTH / 2;
+            int firstTop = graphics.guiHeight() - before;
+            otherRows.add(new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, Math.min(firstTop, graphics.guiHeight() - knownRightHeight + ROW_HEIGHT),
+                    right, firstTop + HudLayout.ICON_ROW_HEIGHT));
+        }
+    }
+
+    /** Whether we account for the rows a layer draws: those we place, or draw ourselves. */
+    private static boolean placesRows(ResourceLocation layer) {
+        return MOVED_LAYERS.containsKey(layer) || layer.getNamespace().equals(RpgHealthBar.MODID)
+                || (layer.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable());
+    }
+
+    /**
+     * Moves air or mount health rows still at their default spot above any other mod's rows drawn
+     * there, as vanilla would stack them. Ones the player moved stay where they were put.
+     */
+    private static HudPosition.Bounds clearOfOtherRows(HudLayer.Frame frame, HudPiece piece, HudPosition.Bounds area) {
+        // Without a world nothing was drawn: these are left over from the last one.
+        if (Minecraft.getInstance().level == null || !frame.pieceOffset(piece).equals(HudPosition.Offset.ZERO)) {
+            return area;
+        }
+        HudPosition.Bounds clear = area;
+        for (HudPosition.Bounds row : otherRows) {
+            if (clear.intersects(row)) {
+                int gap = ROW_HEIGHT - HudLayout.ICON_ROW_HEIGHT;
+                clear = clear.offset(new HudPosition.Offset(0, row.top() - gap - clear.bottom()));
+            }
+        }
+        return clear.top() >= 0 ? clear : area;
     }
 
     /**
@@ -101,6 +153,7 @@ public final class HudPositionMover {
      */
     public static void settle(RenderGuiLayerEvent.Pre event) {
         pop(event.getGuiGraphics());
+        noteOtherRows(event.getGuiGraphics());
         rightHeightBefore = -1;
         rightHeightBeforeThirst = -1;
     }
@@ -122,6 +175,7 @@ public final class HudPositionMover {
         if (!ClientConfig.ENABLED.get()) {
             return;
         }
+        noteOtherRows(event.getGuiGraphics());
         ResourceLocation name = event.getName();
         boolean text = name.equals(VanillaGuiLayers.SELECTED_ITEM_NAME) || name.equals(VanillaGuiLayers.OVERLAY_MESSAGE);
         if (name.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable()) {
@@ -191,6 +245,8 @@ public final class HudPositionMover {
         HudLayer.Frame frame = HudLayer.Frame.current(graphics.guiWidth(), graphics.guiHeight());
         if (frame.pieceBounds().containsKey(HudPiece.THIRST) && HudLayer.isVisible(Minecraft.getInstance())) {
             Minecraft.getInstance().gui.rightHeight = Math.max(rightHeight, HudLayer.vanillaRowsStart(graphics.guiHeight(), frame));
+            // Our row, not another mod's.
+            knownRightHeight = Minecraft.getInstance().gui.rightHeight;
         }
     }
 
@@ -233,7 +289,8 @@ public final class HudPositionMover {
 
     /**
      * Where {@code rows} rows of mount health are drawn: from the mount piece upward, or downward with
-     * Air Bubbles/Mount HP on Below, and moved back on screen if they'd reach past its edge.
+     * Air Bubbles/Mount HP on Below, and moved back on screen if they'd reach past its edge or, until
+     * the piece is moved, above other mods' rows.
      */
     public static HudPosition.Bounds mountArea(HudLayer.Frame frame, int screenHeight, int rows) {
         HudPosition.Bounds first = frame.placed(HudPiece.MOUNT);
@@ -241,17 +298,18 @@ public final class HudPositionMover {
         int top = ClientConfig.AIR_POSITION.get() == AirPosition.BELOW ? first.top() : first.top() - extra;
         int height = first.height() + extra;
         top = Math.max(0, Math.min(top, screenHeight - height));
-        return new HudPosition.Bounds(first.left(), top, first.right(), top + height);
+        return clearOfOtherRows(frame, HudPiece.MOUNT, new HudPosition.Bounds(first.left(), top, first.right(), top + height));
     }
 
     /**
      * Where the air bubbles are drawn: at their piece, or past mount health's rows if those are in the
-     * way, above them or, with Air Bubbles/Mount HP on Below, under them.
+     * way, above them or, with Air Bubbles/Mount HP on Below, under them. Until the piece is moved, also
+     * above other mods' rows.
      *
      * @param mount where mount health's rows are drawn, or null if they aren't
      */
     public static HudPosition.Bounds airArea(HudLayer.Frame frame, int screenHeight, @Nullable HudPosition.Bounds mount) {
-        HudPosition.Bounds air = frame.placed(HudPiece.AIR);
+        HudPosition.Bounds air = clearOfOtherRows(frame, HudPiece.AIR, frame.placed(HudPiece.AIR));
         if (mount == null || !air.intersects(mount)) {
             return air;
         }
@@ -261,7 +319,8 @@ public final class HudPositionMover {
         boolean down = ClientConfig.AIR_POSITION.get() == AirPosition.BELOW;
         // The other way if there's no room.
         int top = down ? (below + air.height() <= screenHeight ? below : above) : (above >= 0 ? above : below);
-        return new HudPosition.Bounds(air.left(), top, air.right(), top + air.height());
+        HudPosition.Bounds area = new HudPosition.Bounds(air.left(), top, air.right(), top + air.height());
+        return top < air.top() ? clearOfOtherRows(frame, HudPiece.AIR, area) : area;
     }
 
     /** How many rows of mount health the player's mount has; 0 without a mount whose health is shown. */
@@ -299,6 +358,9 @@ public final class HudPositionMover {
 
     /** Registered at the highest priority: we push last in Pre, so we pop first. */
     public static void onPost(RenderGuiLayerEvent.Post event) {
+        if (!placesRows(event.getName())) {
+            noteOtherRows(event.getGuiGraphics());
+        }
         if (rightHeightBefore >= 0) {
             Gui gui = Minecraft.getInstance().gui;
             boolean drawn = gui.rightHeight != rightHeightBefore;
@@ -319,6 +381,7 @@ public final class HudPositionMover {
             keepThirstRow(event.getGuiGraphics(), rightHeightBeforeThirst);
             rightHeightBeforeThirst = -1;
         }
+        knownRightHeight = Minecraft.getInstance().gui.rightHeight;
         pop(event.getGuiGraphics());
     }
 }

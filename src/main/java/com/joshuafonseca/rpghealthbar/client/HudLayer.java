@@ -276,6 +276,7 @@ public class HudLayer implements LayeredDraw.Layer {
     private static void placeVanillaRows(Gui gui, int screenHeight, Frame frame) {
         gui.leftHeight = frame.vanillaArmor() ? inRow(screenHeight, frame) : aboveBars(screenHeight, frame);
         gui.rightHeight = frame.vanillaHunger() ? inRow(screenHeight, frame) : aboveBars(screenHeight, frame);
+        HudPositionMover.forgetOtherRows();
     }
 
     /**
