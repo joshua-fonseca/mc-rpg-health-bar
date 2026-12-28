@@ -171,6 +171,6 @@ public final class BarWidths {
     /** The width in Simple mode; always half for the armor, hunger and thirst bars. */
     private static BarSize preset(HudPiece piece) {
         ForgeConfigSpec.EnumValue<BarSize> preset = SETTINGS.get(piece).preset();
-        return preset == null ? BarSize.HALF : preset.get();
+        return preset == null ? BarSize.HALF : ClientConfig.read(preset);
     }
 }

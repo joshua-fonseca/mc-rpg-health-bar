@@ -17,6 +17,7 @@ import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.HudPiece;
 import com.joshuafonseca.rpghealthbar.config.ThirstMode;
 import com.joshuafonseca.rpghealthbar.config.XpBarMode;
+import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -145,7 +146,7 @@ final class ConfigPreview {
             drawSampleLevel(graphics, font, frame.placed(HudPiece.XP));
         }
         graphics.drawCenteredString(font, Component.translatable("rpghealthbar.itemName.sample"), screenWidth / 2,
-                HudTextPlacer.sampleNameTop(screenWidth, screenHeight, frame, air), NAME_COLOR);
+                HudTextPlacer.sampleNameTop(screenWidth, screenHeight, frame, ClientConfig.ITEM_NAME_OFFSET.get(), List.of(air)), NAME_COLOR);
         graphics.pose().popPose();
     }
 

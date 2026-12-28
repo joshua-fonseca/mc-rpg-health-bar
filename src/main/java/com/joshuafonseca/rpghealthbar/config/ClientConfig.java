@@ -44,8 +44,13 @@ public final class ClientConfig {
             .translation("rpghealthbar.config.enabled")
             .define("enabled", true);
 
+    public static final ForgeConfigSpec.EnumValue<ConfigType> CONFIG_TYPE = BUILDER
+            .comment("What the mod's Config button opens. NEW: the HUD Editor, with every option in a window over it. LEGACY: a screen of options, with the HUD Editor as a page of its own.")
+            .translation("rpghealthbar.config.configType")
+            .defineEnum("configType", ConfigType.NEW);
+
     public static final ForgeConfigSpec.BooleanValue SHOW_PREVIEW = BUILDER
-            .comment("Whether the config screen shows a preview of the HUD beside its options. Set with the eye button by the screen's title.")
+            .comment("Whether the Legacy config screen shows a preview of the HUD beside its options. Set with the eye button by the screen's title.")
             .translation("rpghealthbar.config.preview")
             .define("showPreview", false);
 
@@ -333,12 +338,12 @@ public final class ClientConfig {
 
     /** Where the health bar's numbers go, honoring an Off saved before healthText existed. */
     public static BarText healthText() {
-        return SHOW_HEALTH_TEXT.get() ? HEALTH_TEXT.get() : BarText.OFF;
+        return read(SHOW_HEALTH_TEXT) ? read(HEALTH_TEXT) : BarText.OFF;
     }
 
     /** Where Iron's mana bar's numbers go, honoring an Off saved before manaText existed. */
     public static BarText manaText() {
-        return SHOW_MANA_TEXT.get() ? MANA_TEXT.get() : BarText.OFF;
+        return read(SHOW_MANA_TEXT) ? read(MANA_TEXT) : BarText.OFF;
     }
 
     /** What of the XP bar is shown, honoring a Hidden saved before xpBar existed. */
@@ -378,7 +383,7 @@ public final class ClientConfig {
 
     /**
      * Puts every setting back to its default, as on a fresh install, HUD position and item name
-     * height included. Whether the config screen shows the preview is kept.
+     * height included. Whether the config screen shows the preview, and its type, are kept.
      */
     public static void resetToDefaults() {
         PENDING.clear();
@@ -390,7 +395,8 @@ public final class ClientConfig {
         for (Object value : values.valueMap().values()) {
             if (value instanceof UnmodifiableConfig section) {
                 resetToDefaults(section);
-            } else if (value instanceof ForgeConfigSpec.ConfigValue<?> configValue && configValue != SHOW_PREVIEW) {
+            } else if (value instanceof ForgeConfigSpec.ConfigValue<?> configValue && configValue != SHOW_PREVIEW
+                    && configValue != CONFIG_TYPE) {
                 setDefault(configValue);
             }
         }

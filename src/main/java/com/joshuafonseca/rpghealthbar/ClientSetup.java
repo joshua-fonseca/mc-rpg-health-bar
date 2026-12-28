@@ -3,10 +3,11 @@ package com.joshuafonseca.rpghealthbar;
 import com.joshuafonseca.rpghealthbar.client.HudLayer;
 import com.joshuafonseca.rpghealthbar.client.HudPosition;
 import com.joshuafonseca.rpghealthbar.client.HudPositionMover;
+import com.joshuafonseca.rpghealthbar.client.HudTextPlacer;
 import com.joshuafonseca.rpghealthbar.client.JumpBarOverlay;
 import com.joshuafonseca.rpghealthbar.client.MountHealthLayer;
 import com.joshuafonseca.rpghealthbar.client.XpBarOverlay;
-import com.joshuafonseca.rpghealthbar.client.screen.RpgConfigScreen;
+import com.joshuafonseca.rpghealthbar.client.screen.ConfigScreens;
 import com.joshuafonseca.rpghealthbar.compat.ConfluenceCompat;
 import com.joshuafonseca.rpghealthbar.compat.ManaSource;
 import com.joshuafonseca.rpghealthbar.compat.ThirstCompat;
@@ -39,7 +40,7 @@ final class ClientSetup {
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         // Mods → RPG Health Bar → Config.
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new RpgConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> ConfigScreens.create(parent)));
         FMLJavaModLoadingContext.get().getModEventBus().addListener(ClientSetup::registerOverlays);
         // The HUD's layout and position are worked out once per frame, then shared by our overlays and
         // the vanilla ones that move with them.
@@ -118,6 +119,10 @@ final class ClientSetup {
             return;
         }
         if (!ClientConfig.ENABLED.get()) {
+            return;
+        }
+        if (id.equals(VanillaGuiOverlay.ITEM_NAME.id()) && HudTextPlacer.isNameEdited()) {
+            event.setCanceled(true);
             return;
         }
         // Thirst Was Taken 2's droplets show only on Default; the thirst row still counts for the
