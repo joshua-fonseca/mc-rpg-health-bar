@@ -24,5 +24,5 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew build
 
-      - name: Compile against the oldest supported NeoForge
-        run: ./gradlew compileJava -Pneo_version=21.1.1
+      - name: Compile against the oldest supported Forge
+        run: ./gradlew compileJava -Pforge_version=47.0.0
