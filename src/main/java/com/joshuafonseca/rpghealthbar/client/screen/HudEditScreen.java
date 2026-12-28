@@ -307,13 +307,14 @@ public class HudEditScreen extends Screen {
         setPieces(from.shiftedBy(HudPosition.clamp(delta, this.width, this.height, bounds)));
     }
 
-    /** Lets go of a piece the view no longer shows: the jump bar, once off the horse. */
+    /** Lets go of a piece that's no longer shown: the jump bar, once off the horse, or a mana bar whose mod turned it off. */
     private void dropUnshown() {
-        if (selected != null && !showsInView(selected)) {
+        Map<HudPiece, HudPosition.Bounds> shown = shownBounds(frame());
+        if (selected != null && !shown.containsKey(selected)) {
             selected = null;
             dragging = false;
         }
-        if (resizing != null && !showsInView(resizing.piece())) {
+        if (resizing != null && !shown.containsKey(resizing.piece())) {
             resizing = null;
         }
     }
@@ -424,8 +425,8 @@ public class HudEditScreen extends Screen {
                 ConfigPreview.drawThirstIcons(graphics, frame.placed(HudPiece.THIRST));
             }
             // From the title screen, HudPreview draws it.
-            boolean xpDrawn = !this.minecraft.options.hideGui && XpBarRenderer.xpBarShown(this.minecraft);
-            if (ClientConfig.xpBar() == XpBarMode.SHOWN && this.minecraft.level != null && !xpDrawn && !XpBarRenderer.jumpBarShown(this.minecraft)) {
+            if (ClientConfig.xpBar() == XpBarMode.SHOWN && this.minecraft.level != null && !XpBarRenderer.xpBarShown(this.minecraft)
+                    && !XpBarRenderer.jumpBarShown(this.minecraft)) {
                 ConfigPreview.drawSampleXp(graphics, this.font, frame.placed(HudPiece.XP));
             }
             if (ClientConfig.xpBar() == XpBarMode.LEVEL_ONLY && !XpBarRenderer.jumpBarShown(this.minecraft)) {
