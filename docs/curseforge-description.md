@@ -81,35 +81,39 @@ Selecting a spell via spell wheel, the mana bar blinks according to how much man
 *   **Customize the text labels on the bars:**
     * For health and mana you can put their labels in the center or at either end, or hide it.
     * For the XP bar you can put the level number in the center or at either end, show **just the level number**, or hide the XP bar entirely.
-*   **Item name height:** set how high the held item's name sits, with a preview that moves as you change it. It starts at vanilla's height, which leaves room for mods that add hotbars.
+*   **Item name height:** drag the held item's name up or down. It starts at vanilla's height, which leaves room for mods that add hotbars.
 *   **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 *   **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-*   **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it on the screen, with the held item's name at the height you've set, so you see each change without leaving the screen. The buttons for the HUD Editor and the item name's height are right under it, and so is what an option does when you hover over it.
-*   **Everything in game:** changes show on the HUD as you make them, no restart. Save Settings keeps them, and leaving without saving asks first.
+*   **Options over your HUD:** the config opens right on your HUD, with every option in a small window you can move, open and close, so you see each change as you make it. Prefer a separate screen? Set **Config type** to **Legacy**: it lists the options beside a preview of the HUD.
+*   **Everything in game:** changes show on the HUD as you make them, no restart. Save keeps them, and leaving without saving asks first.
 
-#### The config screen
+#### The config: your HUD, with the options in a window
 
-![The config screen: options in sections on the right, and on the left the preview of the HUD, with the Item Name and HUD Editor buttons and the hovered option's description under it](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/config.png)
+![The config: the HUD Editor, with the options in an open window at the top left, and the HUD above the hotbar](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/config.png)
 
-#### Advanced mode: the width options open the HUD Editor
+#### The window closed, as it first opens
 
-![The config screen in Advanced mode: the width options are Edit in HUD Editor buttons, and the preview shows the resized bars](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/advanced-settings.png)
-
-#### Advanced mode: resizing bars in the HUD Editor
-
-![The HUD Editor in Advanced mode: the armor and health bars shortened from their right ends, the mana bar from its left, the hunger and XP bars made longer, and the vertical thirst bar made taller](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/resize-bars.png)
+![The same screen with the window closed: just a thin bar with a menu icon and "RPG Health Bar Config"](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/config-closed.png)
 
 #### Moving the whole HUD
 
-![Moving the whole HUD](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/move-hud.png)
+![Dragging the whole HUD away from the hotbar](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/move-hud.png)
 
-#### Moving a single piece
+#### Moving some of the pieces
 
-![Moving single pieces: the health bar and the air bubbles](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/move-pieces.png)
+![Move set to Multi-select: the health bar moved up on its own, and a box dragged over the hunger, thirst and air bubbles to select them](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/move-pieces.png)
 
 #### Setting the item name height
 
-![The Item Name page: a slider sets the height, and the held item's name is shown where it will go, here right above the hotbar](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/item-name.png)
+![Dragging the held item's name down to right above the hotbar, under a HUD that was moved up](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/item-name.png)
+
+#### Advanced mode: resizing bars
+
+![Advanced mode: the armor, health and XP bars shortened from their right ends, the mana bar from its left, the hunger bar made longer, and the vertical thirst bar made taller](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/resize-bars.png)
+
+#### The Legacy config type
+
+![The Legacy config screen in Advanced mode: options on the right, with Edit in HUD Editor buttons for the widths, and on the left the preview of the HUD, the Item Name and HUD Editor buttons, and the hovered option's description](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/advanced-settings.png)
 
 #### Example layout: health and mana in the top-left
 

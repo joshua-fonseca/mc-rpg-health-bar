@@ -27,12 +27,12 @@ This is the **1.20.1 (Forge)** branch. The 1.21.1 (NeoForge) version is on [`mai
 
 - **Half-size bars:** health, mana and the XP bar can each be full or half width.
 - **Move the HUD** by dragging it: the whole set, including the XP bar and level, or each piece (armor, hunger, thirst, health, each mana bar, XP bar, air bubbles, mount health) on its own, or several at once by dragging a box over them. It stays in place when you change the window size or GUI scale.
-- **Item name height:** set how high the held item's name sits, with a preview that moves as you change it. It starts at vanilla's height, which leaves room for mods that add hotbars.
+- **Item name height:** drag the held item's name up or down. It starts at vanilla's height, which leaves room for mods that add hotbars.
 - **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar in place of the XP bar). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 - **Text position:** the numbers on the health and mana bars can sit on the left, right or center, or be turned off.
 - **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it on the screen, with the held item's name at the height you've set, so you see each change without leaving the screen.
-- **Everything in game:** changes show on the HUD as you make them, no restart. Save Settings keeps them, and leaving without saving asks first.
+- **Options over your HUD:** the config opens right on your HUD, with every option in a small window you can move, open and close, so you see each change as you make it. Prefer a separate screen? Set **Config type** to **Legacy**: it lists the options beside a preview of the HUD.
+- **Everything in game:** changes show on the HUD as you make them, no restart. Save keeps them, and leaving without saving asks first.
 
 </details>
 
@@ -62,19 +62,24 @@ This is the **1.20.1 (Forge)** branch. The 1.21.1 (NeoForge) version is on [`mai
 
 ## Settings
 
-Open them from **Mods → RPG Health Bar → Config** (the Mods button is also in the pause menu). Hover over any option to see what each value does: under the preview while it's shown, and as a tooltip otherwise. Changes show on the HUD right away: **Save Settings** keeps them. **Back to Mods** (or Esc) asks whether to save them if you changed anything.
+Open them from **Mods → RPG Health Bar → Config** (the Mods button is also in the pause menu). This opens the HUD Editor. Click **RPG Health Bar Config** at the top left to open or close the window with the options, and drag it to move it. Hover over an option's button to see what each value does.
+
+Changes show on the HUD right away. **Save** keeps everything, **Cancel** puts it back, and Esc asks whether to save if you changed anything. **Reset** puts the HUD back above the hotbar with its usual sizes and item name height, and **Reset to Defaults**, at the end of the options, resets the options too.
+
+With **Config type** on **Legacy**, a screen of options opens instead, with the HUD Editor and the item name's height on pages of their own.
 
 Defaults are in bold:
 
 | Category | Option | Values |
 |---|---|---|
-|  | Mod State | **Enabled**, Disabled (a fully vanilla HUD; your settings are kept) |
-|  | Edit mode (top right) | **Simple** (preset widths), Advanced (every bar's width and the vertical bars' heights are set by dragging their ends in the HUD Editor, and the width options become Edit in HUD Editor buttons) |
+|  | Mod state | **Enabled**, Disabled (a fully vanilla HUD; your settings are kept) |
+|  | Config type | **New** (the HUD Editor, with the options in a window over it), Legacy (a screen of options with a preview, and the HUD Editor on its own page) |
+|  | Edit mode (at the top right in Legacy) | **Simple** (preset widths), Advanced (every bar's width and the vertical bars' heights are set by dragging their ends in the HUD Editor, instead of with the width options) |
 | **Armor + Hunger** | Armor | **Default** (armor icons, or another mod's armor display), Bar, Hidden |
 |  | Hunger | **Default** (hunger icons, or another mod's hunger display), Bar, Vertical (an upright bar beside the hotbar), Hidden |
 |  | Thirst (only with Thirst Was Taken 2) | **Default** (its droplet icons, above hunger), Bar (above the hunger bar), Vertical (an upright bar beside the hotbar), Hidden |
-|  | Armor / Hunger / Thirst Bar Width (Advanced only, with it on Bar) | Edit in HUD Editor: drag either end of the bar (**90**, just under half the hotbar's width) |
-|  | Hunger / Thirst Bar Height (Advanced only, with it on Vertical) | Edit in HUD Editor: drag the top of the bar (**33**, one and a half times the hotbar's height) |
+|  | Armor / Hunger / Thirst Bar Width (Advanced only, with it on Bar) | Drag either end of the bar in the HUD Editor (**90**, just under half the hotbar's width) |
+|  | Hunger / Thirst Bar Height (Advanced only, with it on Vertical) | Drag the top of the bar in the HUD Editor (**33**, one and a half times the hotbar's height) |
 |  | Air Bubbles/Mount HP | **Above** (bubbles above hunger, mount health stacks upward), Below (bubbles under hunger, stacks downward) |
 | **Health** | Health Units | **HP** (20 for a full vanilla bar), Hearts (10) |
 |  | Absorption | **Separate** (`16+4/20`), Combined (`20/20`), Separate v2 (`16/20`, with `(+4)` at the bar's right end) |
@@ -89,33 +94,37 @@ Defaults are in bold:
 |  | Ars Mana Bubbles (only with Ars Nouveau) | **On** (bubbles rise through the bar, like on Ars's own), Off |
 | **XP Bar/Mount Jump Bar** | XP Bar | **Shown**, Level Only (just the level number, where it would be on the bar), Hidden (no XP bar or level). The jump bar still shows while riding |
 |  | Level Text (greyed out with XP Bar on Hidden) | **Center**, Left, Right |
-|  | XP Bar Width | **Full** (18 cells, like vanilla), Half (9 cells). In Advanced mode: Edit in HUD Editor, and the XP bar is resized a cell at a time, its fill stretched over its length |
-| **Positioning** (under the preview while it's shown, if there's room) | Item Name... | Height of the held item's name: **Vanilla** (0), or pixels up (+) or down (-), down to right above the hotbar |
-|  | HUD Editor... | Drag the whole HUD (**Move: All**), or just some pieces (**Move: Multi-select**): drag a single piece, or click and drag a box over several to select them, then drag any of them to move them together. The arrow keys nudge them. In Advanced edit mode, drag a bar's ends (a vertical bar's top) to resize it. **Above the hotbar**, Reset puts it back |
+|  | XP Bar Width | **Full** (18 cells, like vanilla), Half (9 cells). In Advanced mode the XP bar is resized a cell at a time, its fill stretched over its length |
+| **In the HUD Editor** | The HUD | Drag the whole HUD (**Move: All**), or just some pieces (**Move: Multi-select**): drag a single piece, or click and drag a box over several to select them, then drag any of them to move them together. The arrow keys nudge them. In Advanced edit mode, drag a bar's ends (a vertical bar's top) to resize it. **Above the hotbar**, Reset puts it back |
+|  | The held item's name | Drag it up or down: **vanilla's height**, or anywhere from right above the hotbar up. It never goes onto the HUD. In Legacy, the **Item Name...** page sets it with a slider |
 
-#### The config screen
+#### The config: your HUD, with the options in a window
 
-![The config screen: options in sections on the right, and on the left the preview of the HUD, with the Item Name and HUD Editor buttons and the hovered option's description under it](docs/images/config.png)
+![The config: the HUD Editor, with the options in an open window at the top left, and the HUD above the hotbar](docs/images/config.png)
 
-#### Advanced mode: the width options open the HUD Editor
+#### The window closed, as it first opens
 
-![The config screen in Advanced mode: the width options are Edit in HUD Editor buttons, and the preview shows the resized bars](docs/images/advanced-settings.png)
-
-#### Advanced mode: resizing bars in the HUD Editor
-
-![The HUD Editor in Advanced mode: the armor and health bars shortened from their right ends, the mana bar from its left, the hunger and XP bars made longer, and the vertical thirst bar made taller](docs/images/resize-bars.png)
+![The same screen with the window closed: just a thin bar with a menu icon and "RPG Health Bar Config"](docs/images/config-closed.png)
 
 #### Moving the whole HUD
 
-![Moving the whole HUD](docs/images/move-hud.png)
+![Dragging the whole HUD away from the hotbar](docs/images/move-hud.png)
 
-#### Moving a single piece
+#### Moving some of the pieces
 
-![Moving single pieces: the health bar and the air bubbles](docs/images/move-pieces.png)
+![Move set to Multi-select: the health bar moved up on its own, and a box dragged over the hunger, thirst and air bubbles to select them](docs/images/move-pieces.png)
 
 #### Setting the item name height
 
-![The Item Name page: a slider sets the height, and the held item's name is shown where it will go, here right above the hotbar](docs/images/item-name.png)
+![Dragging the held item's name down to right above the hotbar, under a HUD that was moved up](docs/images/item-name.png)
+
+#### Advanced mode: resizing bars
+
+![Advanced mode: the armor, health and XP bars shortened from their right ends, the mana bar from its left, the hunger bar made longer, and the vertical thirst bar made taller](docs/images/resize-bars.png)
+
+#### The Legacy config type
+
+![The Legacy config screen in Advanced mode: options on the right, with Edit in HUD Editor buttons for the widths, and on the left the preview of the HUD, the Item Name and HUD Editor buttons, and the hovered option's description](docs/images/advanced-settings.png)
 
 #### Example layout: health and mana in the top-left
 
@@ -141,7 +150,7 @@ Settings are stored in `config/rpghealthbar-client.toml`.
 - [Confluence: Otherworld](https://www.curseforge.com/minecraft/mc-mods/confluence): optional. When it's installed its mana gets its own darker blue bar, below Iron's when both are installed; with Confluence's convertIronsSpellMana on (1.21.1 only: Confluence's Forge build doesn't use it), Iron's spells use Confluence's mana, so only that bar shows, with the spell cost preview. Confluence's own health and mana displays are hidden while this mod is on (in soul mode its soul display stays); with Armor or Hunger on Default, Confluence's own armor and hunger displays show, if they're on in its config. They move with the HUD, like vanilla's. On 1.20.1, Confluence needs a PortLib version that matches it; see Confluence's page.
 - [Ars Nouveau](https://www.curseforge.com/minecraft/mc-mods/ars-nouveau) by baileyholl: optional. When it's installed, Ars Nouveau's mana gets its own purple bar, like its own, below the other mana bars, and Ars's own mana bar is hidden. Ars Nouveau and Iron's Spells don't share mana, even with both installed, so each keeps its own bar. With Confluence's convertArsNouveauMana on (1.21.1 only), Ars's spells use Confluence's mana, so Ars's bar isn't shown.
 - [Thirst Was Taken 2](https://www.curseforge.com/minecraft/mc-mods/thirst-was-taken-2) by whoisnighter: optional. When it's installed, the **Thirst** option picks how thirst shows, and its icons move with the HUD. The bar recolors with Parched and Upset Stomach, outlines quenched with AppleSkin (unless its quenched overlay is off), and isn't shown while riding. The original Thirst Was Taken is a different mod and isn't supported.
-- Double Hotbar: compatible with [Double Hotbar](https://www.curseforge.com/minecraft/mc-mods/double-hotbar) by sidezbros on 1.20.1, and its unofficial NeoForge port, [Double Hotbar NeoForge](https://www.curseforge.com/projects/1563792) by \_retrospective\_, on 1.21.1. Open the **HUD Editor...** and drag the HUD up above the second hotbar once; the bars, XP bar and level move together and stay there, and the item name stays above them.
+- Double Hotbar: compatible with [Double Hotbar](https://www.curseforge.com/minecraft/mc-mods/double-hotbar) by sidezbros on 1.20.1, and its unofficial NeoForge port, [Double Hotbar NeoForge](https://www.curseforge.com/projects/1563792) by \_retrospective\_, on 1.21.1. Open the config and drag the HUD up above the second hotbar once; the bars, XP bar and level move together and stay there, and the item name stays above them.
 - Works with other mods that draw near the hotbar the same way: drag the HUD, or just the pieces in the way, clear of them.
 - Air bubbles and mount health stay vanilla; mount health takes hunger's place until you drag it elsewhere.
 - **Texture packs:** armor and hunger on Default use your pack's icons, and the hotbar, XP bar, air bubbles and mount health stay vanilla, so packs restyle them. The health and mana bars, and armor and hunger as bars, are drawn by the mod and don't change with a pack.

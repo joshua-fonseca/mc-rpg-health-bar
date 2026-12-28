@@ -1,20 +1,23 @@
 # Changelog
 
-## 2.4.0 (unreleased)
-
-- **Select several pieces at once** in the HUD Editor: set **Move** to **Multi-select** (it was **Moving: One**), then click and drag a box over the pieces. Drag any of them, or use the arrow keys, to move them together.
-  - Dragging a single piece still moves just that one. Clicking an empty spot deselects.
-- The config screen's **preview** now shows the HUD where you've put it, instead of at its default spot: a dim rectangle stands for your screen, in the same shape, with the HUD in it.
-  - It also shows where the held item's name goes, at the height you've set.
-  - The **Item Name...** and **HUD Editor...** buttons are now right under the preview. With the preview off, or in a window too small for them there, they're still at the end of the options.
-
 ## 2.3.0 (2026-12-28)
 
+- **New config screen:** Config now opens the HUD Editor right away, with every option in a window over it, so you can change options and move the HUD in one place.
+  - Click **RPG Health Bar Config** at the top left to open or close the window, and drag it to move it.
+  - Drag the held item's name up or down to set its height.
+  - **Save** keeps everything, and **Cancel** puts it all back. Esc asks whether to save if you changed anything.
+  - Prefer the old screen? Set the new **Config type** option to **Legacy**.
+- **Select several pieces at once** in the HUD Editor: set **Move** to **Multi-select** (it was **Moving: One**), then click and drag a box over the pieces. Drag any of them, or use the arrow keys, to move them together.
+  - Dragging a single piece still moves just that one. Clicking an empty spot deselects.
 - The **armor**, **hunger** and **thirst** bars can now be resized in **Advanced** edit mode, like the other bars: drag either end in the HUD Editor.
-  - With one of them on Bar, the config screen lists its **Bar Width**, which opens the HUD Editor. Hunger and thirst on Vertical still have their **Bar Height** there.
   - Simple mode keeps their usual width.
+- In the Legacy config screen:
+  - The **preview** now shows the HUD where you've put it, instead of at its default spot: a dim rectangle stands for your screen, in the same shape, with the HUD in it. It also shows where the held item's name goes.
+  - The **Item Name...** and **HUD Editor...** buttons are now right under the preview. With the preview off, or in a window too small for them there, they're still at the end of the options.
+  - **Mod state** is now a row like the other options.
 - Bug fixes:
   - Fixed: on 1.21.1, an XP bar or jump bar that wasn't its usual width still showed with the HUD hidden (F1).
+  - Fixed: on 1.21.1, a setting changed right after another could go back to what it was.
   - Fixed: air bubbles and mount health overlapped other mods' rows above hunger, like Confluence's soul.
   - Fixed: resizing the window with the HUD Editor open moved a HUD that was put anywhere but the bottom center.
   - Fixed: the HUD Editor didn't show hunger and thirst icons from the title screen or in creative, or the XP bar in creative or with the HUD hidden (F1), though they could be dragged.
