@@ -122,8 +122,8 @@ public class RpgConfigScreen extends Screen {
      */
     private int sideWidth;
     private int descriptionY;
-    /** The preview's scale, or 0 when it isn't drawn; and its height's middle. */
-    private float previewScale;
+    /** The most height the preview takes, or 0 when it isn't drawn; and that height's middle. */
+    private int previewHeight;
     private int previewX;
     private int previewY;
     /** Top right: Simple or Advanced, with "Edit mode:" to its left. */
@@ -148,28 +148,26 @@ public class RpgConfigScreen extends Screen {
     @Override
     protected void init() {
         this.shownRepairs = ClientConfig.repairs();
-        // Rebuilt on resize and when coming back from Item Name or the HUD Editor (whose bar widths
-        // the preview is sized to, and which can change the Compatibility notes); keep the scroll position.
+        // Rebuilt on resize and when coming back from Item Name or the HUD Editor (which can
+        // change the Compatibility notes); keep the scroll position.
         double scroll = this.list != null ? this.list.getScrollAmount() : 0;
         // The preview and the hovered option's description go left of the list. The list is placed
-        // as if centered together with a column of a set width, so it stays put as settings change
-        // the preview's size.
+        // as if centered together with a column of a set width, so it stays put as settings and
+        // positions change the preview's size.
         int contentHeight = this.height - HEADER_HEIGHT - FOOTER_HEIGHT;
         int listWidth = PREVIEW_ROW_WIDTH + LIST_SIDE * 2;
         int room = this.width - listWidth - PREVIEW_GAP - PREVIEW_MARGIN * 2;
         int reserved = Math.min(room, ConfigPreview.reservedWidth());
-        this.previewScale = 0;
+        this.previewHeight = 0;
         if (ClientConfig.SHOW_PREVIEW.get() && room >= ConfigPreview.leastWidth() * MIN_PREVIEW_SCALE) {
             int left = (this.width - reserved - PREVIEW_GAP - listWidth) / 2;
             int listX = left + reserved + PREVIEW_GAP;
             // In the middle of the space beside the rows, not up against them.
             this.previewX = (listX + LIST_SIDE) / 2;
             this.sideWidth = listX + LIST_SIDE - PREVIEW_MARGIN * 2;
-            int previewHeight = Math.round(contentHeight * PREVIEW_HEIGHT_SHARE);
-            this.previewScale = Math.min(1.0F, Math.min((float) this.sideWidth / ConfigPreview.width(),
-                    (float) previewHeight / ConfigPreview.height()));
-            this.previewY = HEADER_HEIGHT + previewHeight / 2;
-            this.descriptionY = HEADER_HEIGHT + previewHeight + DESCRIPTION_TOP;
+            this.previewHeight = Math.round(contentHeight * PREVIEW_HEIGHT_SHARE);
+            this.previewY = HEADER_HEIGHT + this.previewHeight / 2;
+            this.descriptionY = HEADER_HEIGHT + this.previewHeight + DESCRIPTION_TOP;
             this.list = new OptionList(this.minecraft, listWidth, this.height, HEADER_HEIGHT, this.height - FOOTER_HEIGHT, PREVIEW_ROW_WIDTH);
             this.list.setLeftPos(listX);
         } else {
@@ -546,8 +544,9 @@ public class RpgConfigScreen extends Screen {
                 graphics.drawString(this.font, label, labelX, this.editModeButton.getY() + (BUTTON_HEIGHT - 8) / 2, LABEL_COLOR);
             }
         }
-        if (this.previewScale > 0) {
-            ConfigPreview.draw(graphics, this.font, this.previewX, this.previewY, this.previewScale);
+        if (this.previewHeight > 0) {
+            ConfigPreview.draw(graphics, this.font, this.previewX, this.previewY, this.sideWidth,
+                    this.previewHeight - PREVIEW_MARGIN);
         }
         graphics.drawCenteredString(this.font, this.title, this.width / 2, (HEADER_HEIGHT - 8) / 2, 0xFFFFFF);
         super.render(graphics, mouseX, mouseY, partialTick);

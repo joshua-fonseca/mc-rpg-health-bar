@@ -154,11 +154,6 @@ public class HudLayer implements IGuiOverlay {
             return HudPosition.Pieces.NONE.with(HudPiece.AIR, airDefault());
         }
 
-        /** The air bubbles where they are until moved. */
-        public HudPosition.Bounds defaultAir() {
-            return pieceBounds.get(HudPiece.AIR).offset(airDefault());
-        }
-
         /** The piece our thirst bar is drawn in, or null with no thirst bar of ours. */
         @Nullable
         public HudPiece thirstBar() {

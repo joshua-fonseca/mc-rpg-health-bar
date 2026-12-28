@@ -22,13 +22,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The HUD as the config screen's settings would draw it, at its default spot, with sample values:
- * the bars or vanilla icons, a row of air bubbles where they'd go, the XP bar with its level, and
- * a stand-in for the hotbar.
+ * The HUD as the config screen's settings would draw it, where the player has put it, with sample
+ * values: the bars or vanilla icons, a row of air bubbles, the XP bar with its level, and a stand-in
+ * for the hotbar. It shows the part of the screen all of that is in, shrunk to fit, or a miniature
+ * of the whole screen once that part is too large to read anyway.
  * Drawn every frame from the current settings, so it follows each click.
  */
 final class ConfigPreview {
-    /** The virtual screen's width: the default HUD fills it. */
+    /** The hotbar's width, which is also the default HUD's. */
     private static final int WIDTH = HudLayout.WIDTH;
 
     private static final ResourceLocation ICONS = XpBarOverlay.ICONS;
@@ -49,13 +50,11 @@ final class ConfigPreview {
     private static final int SELECTION_V = 22;
     private static final int SELECTION_WIDTH = 24;
     private static final int SELECTION_HEIGHT = 22;
-    private static final int HOTBAR_LEFT = WIDTH / 2 - HudLayout.WIDTH / 2;
 
-    /**
-     * A virtual screen the HUD is laid out on; only its height matters, as the HUD sits at the bottom.
-     * Tall enough that no upright bar is cut to fit it.
-     */
-    private static final int VIRTUAL_HEIGHT = 10000;
+    /** Shrunk more than this, the preview is of the whole screen, shaded and outlined to show where its edges are. */
+    private static final float MIN_CLOSE_UP_SCALE = 0.5F;
+    private static final int SCREEN_SHADE = 0x40000000;
+    private static final int SCREEN_OUTLINE = 0x80FFFFFF;
     private static final int ICON = HudLayout.ICON_ROW_HEIGHT;
     private static final int ICON_SPACING = 8;
 
@@ -73,71 +72,81 @@ final class ConfigPreview {
     private ConfigPreview() {
     }
 
-    /** The preview's height at full size, for the current settings. */
-    static int height() {
-        Layout layout = layout();
-        return layout.bottom() - layout.top();
-    }
-
-    /** The preview's width at full size: the HUD's, or wider with bars made longer in Advanced mode. */
-    static int width() {
-        Layout layout = layout();
-        return layout.right() - layout.left();
-    }
-
     /**
-     * The width the config screen keeps beside its options: the preview's with every upright bar
-     * showing. It doesn't follow the settings, so changing them never moves the options.
+     * The width the config screen keeps beside its options: the default HUD's with every upright
+     * bar showing. It doesn't follow the settings, so changing them never moves the options.
      */
     static int reservedWidth() {
         int last = ThirstCompat.isAvailable() ? 1 : 0;
-        return HudLayer.Frame.uprightLeft(WIDTH, last) + HudLayout.MAIN_BAR_HEIGHT - (HOTBAR_LEFT - 1);
+        return HudLayer.Frame.uprightLeft(WIDTH, last) + HudLayout.MAIN_BAR_HEIGHT + 1;
     }
 
     /** The preview's width with nothing beside or past the hotbar, which decides whether there's room for it. */
     static int leastWidth() {
-        return WIDTH - (HOTBAR_LEFT - 1);
+        return WIDTH + 1;
     }
 
-    /** Draws the preview centered on {@code (centerX, centerY)}, scaled by {@code scale}; nothing while the mod is off. */
-    static void draw(GuiGraphics graphics, Font font, int centerX, int centerY, float scale) {
+    /**
+     * Draws the preview centered on {@code (centerX, centerY)}, at full size or shrunk to fit
+     * {@code maxWidth} by {@code maxHeight}; nothing while the mod is off.
+     */
+    static void draw(GuiGraphics graphics, Font font, int centerX, int centerY, int maxWidth, int maxHeight) {
         if (!ClientConfig.ENABLED.get()) {
             return;
         }
-        Layout preview = layout();
-        HudLayer.Frame frame = preview.frame();
+        // The real screen's size, which the positions depend on.
+        int screenWidth = graphics.guiWidth();
+        int screenHeight = graphics.guiHeight();
+        int hotbarLeft = screenWidth / 2 - WIDTH / 2;
+        HudLayer.Frame frame = HudLayer.Frame.preview(screenWidth, screenHeight);
+        HudPosition.Bounds area = area(frame, hotbarLeft, screenHeight);
+        float scale = fit(area, maxWidth, maxHeight);
+        if (scale < MIN_CLOSE_UP_SCALE) {
+            area = new HudPosition.Bounds(0, 0, screenWidth, screenHeight);
+            scale = fit(area, maxWidth, maxHeight);
+            int left = centerX - Math.round(screenWidth * scale / 2);
+            int top = centerY - Math.round(screenHeight * scale / 2);
+            int width = Math.round(screenWidth * scale);
+            int height = Math.round(screenHeight * scale);
+            graphics.fill(left, top, left + width, top + height, SCREEN_SHADE);
+            graphics.renderOutline(left - 1, top - 1, width + 2, height + 2, SCREEN_OUTLINE);
+        }
         graphics.pose().pushPose();
         graphics.pose().translate(centerX, centerY, 0);
         graphics.pose().scale(scale, scale, 1);
         // Whole pixels: on a half pixel, the vanilla icons pick up the texture rows beside them.
-        graphics.pose().translate(-((preview.left() + preview.right()) / 2), -((preview.top() + preview.bottom()) / 2), 0);
+        graphics.pose().translate(-((area.left() + area.right()) / 2), -((area.top() + area.bottom()) / 2), 0);
 
         // The empty hotbar with its first slot selected, so the HUD is seen where it sits around it.
-        graphics.blit(WIDGETS, HOTBAR_LEFT, VIRTUAL_HEIGHT - HudLayout.HOTBAR_HEIGHT, 0, 0, HudLayout.WIDTH, HudLayout.HOTBAR_HEIGHT);
+        graphics.blit(WIDGETS, hotbarLeft, screenHeight - HudLayout.HOTBAR_HEIGHT, 0, 0, HudLayout.WIDTH, HudLayout.HOTBAR_HEIGHT);
         // As in vanilla, the frame sits a pixel above and to the left of the first slot.
-        graphics.blit(WIDGETS, HOTBAR_LEFT - 1, VIRTUAL_HEIGHT - HudLayout.HOTBAR_HEIGHT - 1, 0, SELECTION_V, SELECTION_WIDTH, SELECTION_HEIGHT);
+        graphics.blit(WIDGETS, hotbarLeft - 1, screenHeight - HudLayout.HOTBAR_HEIGHT - 1, 0, SELECTION_V, SELECTION_WIDTH, SELECTION_HEIGHT);
 
         HudValues values = new HudValues(HEALTH, 20, ABSORPTION, ARMOR, FOOD, 0, null, ManaSource.placeholders(60),
                 new ThirstCompat.Thirst(THIRST, 0, 20), StatusColors.HEALTH, StatusColors.HUNGER, StatusColors.THIRST, false);
-        HudRenderer.render(graphics, font, frame, values, false, HudPosition.Pieces.NONE, false);
+        HudRenderer.render(graphics, font, frame, values, false, frame.pieces(), false);
 
-        HudPosition.Bounds armor = frame.pieceBounds().get(HudPiece.ARMOR);
-        if (frame.vanillaArmor() && armor != null) {
-            drawArmorIcons(graphics, armor, ARMOR);
+        if (frame.vanillaArmor()) {
+            drawArmorIcons(graphics, frame.placed(HudPiece.ARMOR), ARMOR);
         }
         drawFood(graphics, frame);
-        HudPosition.Bounds air = frame.defaultAir();
+        HudPosition.Bounds air = frame.placed(HudPiece.AIR);
         drawAir(graphics, air.right(), air.top());
 
         XpBarMode xpBar = ClientConfig.xpBar();
         if (xpBar == XpBarMode.SHOWN) {
-            HudPosition.Bounds xp = frame.pieceBounds().get(HudPiece.XP);
+            HudPosition.Bounds xp = frame.placed(HudPiece.XP);
             XpBarRenderer.drawXp(graphics, xp.left(), xp.top(), BarWidths.xpCells(), XP_PROGRESS_FRACTION);
         }
         if (xpBar != XpBarMode.HIDDEN) {
-            drawSampleLevel(graphics, font, frame.pieceBounds().get(HudPiece.XP));
+            drawSampleLevel(graphics, font, frame.placed(HudPiece.XP));
         }
         graphics.pose().popPose();
+    }
+
+    /** Full size, or as much smaller as {@code area} needs to fit. */
+    private static float fit(HudPosition.Bounds area, int maxWidth, int maxHeight) {
+        return Math.min(1.0F, Math.min((float) maxWidth / area.width(), (float) maxHeight / area.height()));
     }
 
     /** A partly filled XP bar at {@code xp}, with the sample level on it. */
@@ -151,15 +160,13 @@ final class ConfigPreview {
         XpBarOverlay.drawLevel(graphics, font, xp, LEVEL);
     }
 
-    /** Sample hunger and thirst icons where the pieces are on Default, as laid out in {@code frame}, unmoved. */
+    /** Sample hunger and thirst icons where the pieces are on Default. */
     private static void drawFood(GuiGraphics graphics, HudLayer.Frame frame) {
-        HudPosition.Bounds hunger = frame.pieceBounds().get(HudPiece.HUNGER);
-        if (frame.vanillaHunger() && hunger != null) {
-            drawHungerIcons(graphics, hunger);
+        if (frame.vanillaHunger()) {
+            drawHungerIcons(graphics, frame.placed(HudPiece.HUNGER));
         }
-        HudPosition.Bounds thirst = frame.pieceBounds().get(HudPiece.THIRST);
-        if (frame.thirst() == ThirstMode.VANILLA && thirst != null) {
-            drawThirstIcons(graphics, thirst);
+        if (frame.thirst() == ThirstMode.VANILLA) {
+            drawThirstIcons(graphics, frame.placed(HudPiece.THIRST));
         }
     }
 
@@ -206,28 +213,15 @@ final class ConfigPreview {
         }
     }
 
-    /** The HUD laid out on the virtual screen, and the box around everything in it. */
-    private record Layout(HudLayer.Frame frame, int left, int top, int right, int bottom) {
-    }
-
-    private static Layout layout() {
-        HudLayer.Frame frame = HudLayer.Frame.preview(WIDTH, VIRTUAL_HEIGHT);
-        // The pieces at their default spots, ignoring where they've been moved.
-        HudPosition.Bounds air = frame.defaultAir();
-        int left = HOTBAR_LEFT - 1;
-        int top = air.top();
-        int right = WIDTH;
-        int bottom = VIRTUAL_HEIGHT;
-        for (Map.Entry<HudPiece, HudPosition.Bounds> entry : frame.pieceBounds().entrySet()) {
-            if (entry.getKey() == HudPiece.AIR || entry.getKey() == HudPiece.MOUNT) {
-                continue;
+    /** The box around everything in the preview: the hotbar and each piece it shows, where it's been put. */
+    private static HudPosition.Bounds area(HudLayer.Frame frame, int hotbarLeft, int screenHeight) {
+        HudPosition.Bounds area = new HudPosition.Bounds(hotbarLeft - 1, screenHeight - HudLayout.HOTBAR_HEIGHT - 1, hotbarLeft + WIDTH, screenHeight);
+        for (Map.Entry<HudPiece, HudPosition.Bounds> entry : frame.placedBounds().entrySet()) {
+            HudPiece piece = entry.getKey();
+            if (piece != HudPiece.MOUNT && !(piece == HudPiece.XP && ClientConfig.xpBar() == XpBarMode.HIDDEN)) {
+                area = area.union(entry.getValue());
             }
-            HudPosition.Bounds piece = entry.getValue();
-            left = Math.min(left, piece.left());
-            top = Math.min(top, piece.top());
-            right = Math.max(right, piece.right());
-            bottom = Math.max(bottom, piece.bottom());
         }
-        return new Layout(frame, left, top, right, bottom);
+        return area;
     }
 }
