@@ -140,10 +140,15 @@ public final class HudPositionMover {
                 || (layer.equals(ThirstCompat.LAYER) && ThirstCompat.isAvailable());
     }
 
-    /** Whether the player put a piece somewhere itself, rather than leaving it or moving the whole set. */
+    /**
+     * Whether the player put the air bubbles or mount health somewhere on their own, rather than
+     * leaving them or moving them with the set. In the set, they've moved as far as some bar has,
+     * whichever others were moved on their own.
+     */
     public static boolean movedAlone(HudLayer.Frame frame, HudPiece piece) {
-        HudPosition.Offset offset = frame.pieceOffset(piece);
-        return !offset.equals(HudPosition.Offset.ZERO) && !offset.equals(frame.pieceOffset(HudPiece.HEALTH));
+        HudPosition.Offset offset = piece == HudPiece.AIR ? frame.pieceOffset(piece).minus(frame.airDefault()) : frame.pieceOffset(piece);
+        return !offset.equals(HudPosition.Offset.ZERO) && frame.pieceBounds().keySet().stream()
+                .noneMatch(bar -> bar != HudPiece.AIR && bar != HudPiece.MOUNT && frame.pieceOffset(bar).equals(offset));
     }
 
     /**
