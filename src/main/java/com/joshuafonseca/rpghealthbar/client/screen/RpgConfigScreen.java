@@ -62,7 +62,7 @@ public class RpgConfigScreen extends Screen {
     private static final int PREVIEW_MARGIN = 8;
     /** Between the preview and the list (whose rows have {@link #LIST_SIDE} more inside it). */
     private static final int PREVIEW_GAP = 8;
-    /** Smaller than this and the preview is too small to read, so it's left out. */
+    /** The preview is left out if the space beside the options is narrower than this share of the hotbar. */
     private static final float MIN_PREVIEW_SCALE = 0.7F;
     /** The most of the height beside the list the preview takes; the description is under it. */
     private static final float PREVIEW_HEIGHT_SHARE = 0.5F;

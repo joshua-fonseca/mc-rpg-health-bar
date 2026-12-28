@@ -54,6 +54,8 @@ public final class HudPositionMover {
     public static final int ROW_HEIGHT = 10;
     /** Where this frame's air and mount health rows were drawn, for those that took no room above the bars. */
     private static final List<HudPosition.Bounds> drawnRows = new ArrayList<>();
+    /** How far this frame's other air and mount health rows raised ForgeGui.rightHeight. */
+    private static int stackedRowsHeight;
     /**
      * Where other mods stacked rows of their own on the food side this frame, lowest first, known by
      * ForgeGui.rightHeight growing outside the overlays we place; see {@link #clearOfOtherRows}.
@@ -81,6 +83,11 @@ public final class HudPositionMover {
         return drawnRows;
     }
 
+    /** How much of ForgeGui.rightHeight is air and mount health rows. */
+    public static int stackedRowsHeight() {
+        return stackedRowsHeight;
+    }
+
     /**
      * Makes room for air or mount health rows drawn at {@code area}. Where the next row stacked on the
      * food side would go, or with {@code stacked}, they raise ForgeGui.rightHeight so it goes above them.
@@ -91,7 +98,9 @@ public final class HudPositionMover {
         int right = graphics.guiWidth() / 2 + HudLayout.WIDTH / 2;
         int nextTop = graphics.guiHeight() - gui.rightHeight;
         if (stacked || area.intersects(new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, nextTop, right, nextTop + HudLayout.ICON_ROW_HEIGHT))) {
-            gui.rightHeight = Math.max(gui.rightHeight, graphics.guiHeight() - area.top() + ROW_HEIGHT);
+            int before = gui.rightHeight;
+            gui.rightHeight = Math.max(before, graphics.guiHeight() - area.top() + ROW_HEIGHT);
+            stackedRowsHeight += gui.rightHeight - before;
         } else {
             drawnRows.add(area);
         }
@@ -100,6 +109,7 @@ public final class HudPositionMover {
     /** Called as the GUI starts drawing. */
     public static void newFrame() {
         drawnRows.clear();
+        stackedRowsHeight = 0;
         forgetOtherRows();
         pushed.clear();
         rightHeightBefore = -1;
