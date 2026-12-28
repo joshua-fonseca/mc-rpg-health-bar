@@ -6,6 +6,7 @@ import com.joshuafonseca.rpghealthbar.client.HudLayout;
 import com.joshuafonseca.rpghealthbar.client.HudPosition;
 import com.joshuafonseca.rpghealthbar.client.HudPositionMover;
 import com.joshuafonseca.rpghealthbar.client.HudRenderer;
+import com.joshuafonseca.rpghealthbar.client.HudTextPlacer;
 import com.joshuafonseca.rpghealthbar.client.HudValues;
 import com.joshuafonseca.rpghealthbar.client.StatusColors;
 import com.joshuafonseca.rpghealthbar.client.XpBarRenderer;
@@ -17,12 +18,13 @@ import com.joshuafonseca.rpghealthbar.config.ThirstMode;
 import com.joshuafonseca.rpghealthbar.config.XpBarMode;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
  * The HUD as the config screen's settings would draw it, where the player has put it, with sample
- * values: the bars or vanilla icons, a row of air bubbles, the XP bar with its level, and a stand-in
- * for the hotbar, all on a dim rectangle that stands for the player's screen.
+ * values: the bars or vanilla icons, a row of air bubbles, the XP bar with its level, the held item's
+ * name, and a stand-in for the hotbar, all on a dim rectangle that stands for the player's screen.
  * Drawn every frame from the current settings, so it follows each click.
  */
 final class ConfigPreview {
@@ -49,6 +51,7 @@ final class ConfigPreview {
     private static final int ICON = HudLayout.ICON_ROW_HEIGHT;
     private static final int ICON_SPACING = 8;
     private static final int LEVEL_COLOR = 0x80FF20;
+    private static final int NAME_COLOR = 0xFFFFFF;
 
     /** Health a bit down with some absorption, and mana partly used, so the text and fills show. */
     private static final float HEALTH = 15;
@@ -78,6 +81,16 @@ final class ConfigPreview {
         return WIDTH + 1;
     }
 
+    /** How much a screen of this size is shrunk to fit {@code maxWidth} by {@code maxHeight}. */
+    private static float scale(int screenWidth, int screenHeight, int maxWidth, int maxHeight) {
+        return Math.min((float) maxWidth / screenWidth, (float) maxHeight / screenHeight);
+    }
+
+    /** The width {@link #draw} takes with the same limits, for lining up what's under it. */
+    static int width(int screenWidth, int screenHeight, int maxWidth, int maxHeight) {
+        return Math.round(screenWidth * scale(screenWidth, screenHeight, maxWidth, maxHeight));
+    }
+
     /**
      * Draws the preview centered on {@code (centerX, centerY)}: the screen, shrunk to fit
      * {@code maxWidth} by {@code maxHeight}; nothing while the mod is off.
@@ -91,8 +104,8 @@ final class ConfigPreview {
         int screenHeight = graphics.guiHeight();
         int hotbarLeft = screenWidth / 2 - WIDTH / 2;
         HudLayer.Frame frame = HudLayer.Frame.preview(screenWidth, screenHeight);
-        float scale = Math.min((float) maxWidth / screenWidth, (float) maxHeight / screenHeight);
-        int width = Math.round(screenWidth * scale);
+        float scale = scale(screenWidth, screenHeight, maxWidth, maxHeight);
+        int width = width(screenWidth, screenHeight, maxWidth, maxHeight);
         int height = Math.round(screenHeight * scale);
         int left = centerX - width / 2;
         int top = centerY - height / 2;
@@ -125,6 +138,8 @@ final class ConfigPreview {
         if (xpBar != XpBarMode.HIDDEN) {
             drawLevel(graphics, font, frame.placed(HudPiece.XP), LEVEL);
         }
+        graphics.drawCenteredString(font, Component.translatable("rpghealthbar.itemName.sample"), screenWidth / 2,
+                HudTextPlacer.sampleNameTop(screenWidth, screenHeight, frame, air), NAME_COLOR);
         graphics.pose().popPose();
     }
 

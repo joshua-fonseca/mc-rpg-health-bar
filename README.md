@@ -29,7 +29,7 @@ A highly customizable, client-side GUI mod. Replaces the vanilla hearts with an 
 - **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar in place of the XP bar). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 - **Text position:** the numbers on the health and mana bars can sit on the left, right or center, or be turned off.
 - **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it on the screen, so you see each change without leaving the screen.
+- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it on the screen, with the held item's name at the height you've set, so you see each change without leaving the screen.
 - **Everything in game:** changes show on the HUD as you make them, no restart. Save Settings keeps them, and leaving without saving asks first.
 
 </details>
@@ -88,12 +88,12 @@ Defaults are in bold:
 | **XP Bar/Mount Jump Bar** | XP Bar | **Shown**, Level Only (just the level number, where it would be on the bar), Hidden (no XP bar or level). The jump bar still shows while riding |
 |  | Level Text (greyed out with XP Bar on Hidden) | **Center**, Left, Right |
 |  | XP Bar Width | **Full** (18 cells, like vanilla), Half (9 cells). In Advanced mode: Edit in HUD Editor, and the XP bar is resized a cell at a time, its fill stretched over its length |
-| **Positioning** | Item Name... | Height of the held item's name: **Vanilla** (0), or pixels up (+) or down (-), down to right above the hotbar |
+| **Positioning** (under the preview while it's shown, if there's room) | Item Name... | Height of the held item's name: **Vanilla** (0), or pixels up (+) or down (-), down to right above the hotbar |
 |  | HUD Editor... | Drag the whole HUD (**Move: All**), or just some pieces (**Move: Multi-select**): drag a single piece, or click and drag a box over several to select them, then drag any of them to move them together. The arrow keys nudge them. In Advanced edit mode, drag a bar's ends (a vertical bar's top) to resize it. **Above the hotbar**, Reset puts it back |
 
 #### The config screen
 
-![The config screen: options in sections on the right, and on the left the preview of the HUD with the hovered option's description under it](docs/images/config.png)
+![The config screen: options in sections on the right, and on the left the preview of the HUD, with the Item Name and HUD Editor buttons and the hovered option's description under it](docs/images/config.png)
 
 #### Advanced mode: the width options open the HUD Editor
 

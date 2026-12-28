@@ -47,7 +47,8 @@ public final class HudTextPlacer {
     public static int itemNameShift(int screenWidth, int screenHeight, HudLayer.Frame frame, int raise) {
         nameRaise = raise;
         View view = View.current();
-        return nameTop(screenWidth, screenHeight, frame, raise, ClientConfig.ITEM_NAME_OFFSET.get(), view) - view.vanillaNameTop(screenHeight);
+        return nameTop(screenWidth, screenHeight, frame, raise, ClientConfig.ITEM_NAME_OFFSET.get(), view, HudPositionMover.drawnRows())
+                - view.vanillaNameTop(screenHeight);
     }
 
     /**
@@ -58,8 +59,8 @@ public final class HudTextPlacer {
     public static int overlayShift(int screenWidth, int screenHeight, HudLayer.Frame frame, int raise) {
         View view = View.current();
         int vanillaTop = screenHeight - Math.max(view.rowsHeight() + OVERLAY_ABOVE_NAME, VANILLA_OVERLAY_MIN);
-        return nameTop(screenWidth, screenHeight, frame, Math.max(raise, nameRaise), ClientConfig.ITEM_NAME_OFFSET.get(), view)
-                - OVERLAY_ABOVE_NAME - vanillaTop;
+        return nameTop(screenWidth, screenHeight, frame, Math.max(raise, nameRaise), ClientConfig.ITEM_NAME_OFFSET.get(), view,
+                HudPositionMover.drawnRows()) - OVERLAY_ABOVE_NAME - vanillaTop;
     }
 
     /** Vanilla's yShift: the taller of the two stacks of rows above the hotbar. */
@@ -98,7 +99,16 @@ public final class HudTextPlacer {
      * is now in survival, or else as for a survival player with only our rows reserved.
      */
     public static int previewNameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, int offset) {
-        return nameTop(screenWidth, screenHeight, frame, 0, offset, previewView(screenHeight, frame));
+        return nameTop(screenWidth, screenHeight, frame, 0, offset, previewView(screenHeight, frame), HudPositionMover.drawnRows());
+    }
+
+    /**
+     * Where the item name goes among the config screen's sample HUD, which always shows the bars, the
+     * XP bar or level, and {@code airRow}, whatever the player's state.
+     */
+    public static int sampleNameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, HudPosition.Bounds airRow) {
+        View view = new View(true, ClientConfig.xpBar() != XpBarMode.HIDDEN, false, previewView(screenHeight, frame).rowsHeight());
+        return nameTop(screenWidth, screenHeight, frame, 0, ClientConfig.ITEM_NAME_OFFSET.get(), view, List.of(airRow));
     }
 
     /** The Item Name Height that puts the name right above the hotbar, for the preview's tips. */
@@ -118,8 +128,10 @@ public final class HudTextPlacer {
      *
      * @param raise  how far other mods moved the name up
      * @param offset the Item Name Height setting
+     * @param rows   the rows of air bubbles and mount health drawn
      */
-    private static int nameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, int raise, int offset, View view) {
+    private static int nameTop(int screenWidth, int screenHeight, HudLayer.Frame frame, int raise, int offset, View view,
+                               List<HudPosition.Bounds> rows) {
         int hotbarLeft = screenWidth / 2 - HudLayout.WIDTH / 2;
         int hotbarRight = hotbarLeft + HudLayout.WIDTH;
         boolean barsShown = view.barsShown();
@@ -132,13 +144,13 @@ public final class HudTextPlacer {
         List<HudPosition.Bounds> boxes = new ArrayList<>();
         for (Map.Entry<HudPiece, HudPosition.Bounds> entry : frame.placedBounds().entrySet()) {
             // Air and mount health only take room where their rows are drawn, below.
-            boolean rows = entry.getKey() == HudPiece.AIR || entry.getKey() == HudPiece.MOUNT;
-            if (!rows && (entry.getKey() == HudPiece.XP ? xpRowShown : barsShown)) {
+            boolean inRows = entry.getKey() == HudPiece.AIR || entry.getKey() == HudPiece.MOUNT;
+            if (!inRows && (entry.getKey() == HudPiece.XP ? xpRowShown : barsShown)) {
                 boxes.add(entry.getValue());
             }
         }
         if (barsShown) {
-            boxes.addAll(HudPositionMover.drawnRows());
+            boxes.addAll(rows);
         }
         while (grew) {
             grew = false;
