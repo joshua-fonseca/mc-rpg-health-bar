@@ -28,12 +28,14 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.slf4j.Logger;
 
 // Client-only mod: this entry point is never loaded on a dedicated server.
@@ -66,6 +68,9 @@ public class RpgHealthBar {
         // Highest priority: ours was pushed last, so it's popped first, before mods that pop whatever is
         // on top in Post, like Double Hotbar. What a mod draws in Post is therefore not shifted.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, HudPositionMover::onPost);
+        // A reload of the config file can undo a change made just after another; see ClientConfig.
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClientConfig.settle());
+        NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> ClientConfig.repairUndone());
     }
 
     private static void registerGuiLayers(RegisterGuiLayersEvent event) {

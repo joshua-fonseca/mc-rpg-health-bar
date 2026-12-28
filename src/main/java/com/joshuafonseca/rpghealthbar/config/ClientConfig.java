@@ -2,11 +2,24 @@ package com.joshuafonseca.rpghealthbar.config;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** Stored in config/rpghealthbar-client.toml. Values are read every frame, so changes apply immediately. */
 public final class ClientConfig {
+    /**
+     * What each value changed since the file last settled should be. NeoForge reloads the file on
+     * another thread after every write, so a reload that started before a change can undo it. Until
+     * the writes stop, {@link #read} answers from here; then any change that was undone is written again.
+     */
+    private static final Map<ModConfigSpec.ConfigValue<?>, Object> EXPECTED = new LinkedHashMap<>();
+    /** How many client ticks after the last write the reloads are taken to be done. */
+    private static final int SETTLE_TICKS = 20;
+    private static int ticksToSettle;
+    /** How often undone changes have been written again. */
+    private static int repairs;
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.BooleanValue ENABLED = BUILDER
@@ -304,42 +317,42 @@ public final class ClientConfig {
 
     /** Where the health bar's numbers go, honoring an Off saved before healthText existed. */
     public static BarText healthText() {
-        return SHOW_HEALTH_TEXT.get() ? HEALTH_TEXT.get() : BarText.OFF;
+        return read(SHOW_HEALTH_TEXT) ? read(HEALTH_TEXT) : BarText.OFF;
     }
 
     /** Where Iron's mana bar's numbers go, honoring an Off saved before manaText existed. */
     public static BarText manaText() {
-        return SHOW_MANA_TEXT.get() ? MANA_TEXT.get() : BarText.OFF;
+        return read(SHOW_MANA_TEXT) ? read(MANA_TEXT) : BarText.OFF;
     }
 
     /** What of the XP bar is shown, honoring a Hidden saved before xpBar existed. */
     public static XpBarMode xpBar() {
-        return XP_BAR_SHOWN.get() ? XP_BAR.get() : XpBarMode.HIDDEN;
+        return read(XP_BAR_SHOWN) ? read(XP_BAR) : XpBarMode.HIDDEN;
     }
 
     public static HudAnchor pieceAnchor(HudPiece piece) {
-        return PIECE_ANCHORS.get(piece).get();
+        return read(PIECE_ANCHORS.get(piece));
     }
 
     public static int pieceOffsetX(HudPiece piece) {
-        return PIECE_OFFSETS_X.get(piece).get();
+        return read(PIECE_OFFSETS_X.get(piece));
     }
 
     public static int pieceOffsetY(HudPiece piece) {
-        return PIECE_OFFSETS_Y.get(piece).get();
+        return read(PIECE_OFFSETS_Y.get(piece));
     }
 
     /** Updates a piece's position; written to the file by {@link #savePositions}. */
     public static void setPiecePosition(HudPiece piece, HudAnchor anchor, int x, int y) {
-        PIECE_ANCHORS.get(piece).set(anchor);
-        PIECE_OFFSETS_X.get(piece).set(x);
-        PIECE_OFFSETS_Y.get(piece).set(y);
+        change(PIECE_ANCHORS.get(piece), anchor);
+        change(PIECE_OFFSETS_X.get(piece), x);
+        change(PIECE_OFFSETS_Y.get(piece), y);
     }
 
     /** Marks the positions as layout 2 and writes the config file. */
     public static void savePositions() {
-        LAYOUT_VERSION.set(2);
-        ROWS_PLACED.set(true);
+        change(LAYOUT_VERSION, 2);
+        change(ROWS_PLACED, true);
         SPEC.save();
     }
 
@@ -364,12 +377,68 @@ public final class ClientConfig {
     }
 
     private static <T> void setDefault(ModConfigSpec.ConfigValue<T> value) {
-        value.set(value.getDefault());
+        change(value, value.getDefault());
     }
 
     /** Updates a value and writes the config file. */
     public static <T> void set(ModConfigSpec.ConfigValue<T> value, T newValue) {
-        value.set(newValue);
+        change(value, newValue);
         value.save();
+    }
+
+    /** Updates a value without writing the file, for several to be written at once. */
+    public static <T> void change(ModConfigSpec.ConfigValue<T> value, T newValue) {
+        value.set(newValue);
+        EXPECTED.put(value, newValue);
+        ticksToSettle = SETTLE_TICKS;
+    }
+
+    /**
+     * A value as last changed, even if a reload has undone that for now. For positions, and for
+     * showing a setting or deciding whether it needs changing.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T read(ModConfigSpec.ConfigValue<T> value) {
+        Object expected = EXPECTED.get(value);
+        return expected != null ? (T) expected : value.get();
+    }
+
+    /** Once the writes have settled, writes any change a reload undid again; called every client tick. */
+    public static void settle() {
+        if (!EXPECTED.isEmpty() && --ticksToSettle <= 0) {
+            if (repairUndone()) {
+                // Checked again after this write's reload.
+                ticksToSettle = SETTLE_TICKS;
+                repairs++;
+            } else {
+                EXPECTED.clear();
+            }
+        }
+    }
+
+    /** Goes up each time undone changes have been written again. */
+    public static int repairs() {
+        return repairs;
+    }
+
+    /** Writes the changes that aren't in effect again, also when the game closes. Returns whether there were any. */
+    public static boolean repairUndone() {
+        boolean undone = false;
+        for (Map.Entry<ModConfigSpec.ConfigValue<?>, Object> entry : EXPECTED.entrySet()) {
+            undone |= repair(entry.getKey(), entry.getValue());
+        }
+        if (undone) {
+            SPEC.save();
+        }
+        return undone;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> boolean repair(ModConfigSpec.ConfigValue<T> value, Object expected) {
+        if (value.get().equals(expected)) {
+            return false;
+        }
+        value.set((T) expected);
+        return true;
     }
 }

@@ -157,7 +157,7 @@ public final class HudPosition {
     /** The saved positions for this screen size, with each shown piece kept on screen. */
     private static Pieces saved(int screenWidth, int screenHeight, Map<HudPiece, Bounds> shown, Offset airDefault) {
         Map<HudPiece, Offset> shifts = new EnumMap<>(HudPiece.class);
-        if (ClientConfig.LAYOUT_VERSION.get() < 2) {
+        if (ClientConfig.read(ClientConfig.LAYOUT_VERSION) < 2) {
             Offset set = legacySetOffset(screenWidth, screenHeight, shown);
             for (HudPiece piece : HudPiece.values()) {
                 // Upright bars stand apart from the set, beside the hotbar.
@@ -169,7 +169,7 @@ public final class HudPosition {
                 shifts.put(piece, storedOffset(piece).plus(anchorShift(ClientConfig.pieceAnchor(piece), screenWidth, screenHeight)));
             }
         }
-        if (!ClientConfig.ROWS_PLACED.get()) {
+        if (!ClientConfig.read(ClientConfig.ROWS_PLACED)) {
             // Saved before air and mount health had places of their own: they moved with hunger.
             shifts.put(HudPiece.MOUNT, shifts.get(HudPiece.HUNGER));
             shifts.put(HudPiece.AIR, shifts.get(HudPiece.HUNGER).plus(airDefault));

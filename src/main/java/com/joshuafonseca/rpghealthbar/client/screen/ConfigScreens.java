@@ -11,6 +11,6 @@ public final class ConfigScreens {
 
     /** The screen Config type asks for; {@code parent} is the one to go back to. */
     public static Screen create(Screen parent) {
-        return ClientConfig.CONFIG_TYPE.get() == ConfigType.LEGACY ? new RpgConfigScreen(parent) : new ConfigEditorScreen(parent);
+        return ClientConfig.read(ClientConfig.CONFIG_TYPE) == ConfigType.LEGACY ? new RpgConfigScreen(parent) : new ConfigEditorScreen(parent);
     }
 }

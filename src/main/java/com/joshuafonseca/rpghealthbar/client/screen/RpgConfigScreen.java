@@ -90,6 +90,9 @@ public class RpgConfigScreen extends Screen {
     /** The row width the open notes were wrapped to. */
     private int notesRowWidth;
 
+    /** {@link ClientConfig#repairs} as of the options last being shown. */
+    private int shownRepairs = ClientConfig.repairs();
+
     public RpgConfigScreen(Screen parent) {
         super(Component.translatable("rpghealthbar.config.title"));
         this.parent = parent;
@@ -110,13 +113,13 @@ public class RpgConfigScreen extends Screen {
         footer.addChild(Button.builder(Component.translatable("rpghealthbar.config.reset"), button -> confirmReset()).width(FOOTER_BUTTON_WIDTH).build());
         this.layout.visitWidgets(this::addRenderableWidget);
         this.previewButton = addRenderableWidget(new PreviewButton(button -> {
-            ClientConfig.set(ClientConfig.SHOW_PREVIEW, !ClientConfig.SHOW_PREVIEW.get());
+            ClientConfig.set(ClientConfig.SHOW_PREVIEW, !ClientConfig.read(ClientConfig.SHOW_PREVIEW));
             repositionElements();
         }));
         int editModeWidth = EDIT_MODE_PADDING * 2 + Math.max(this.font.width(EditMode.SIMPLE.displayName()), this.font.width(EditMode.ADVANCED.displayName()));
         this.editModeButton = addRenderableWidget(CycleButton.builder(EditMode::displayName)
                 .withValues(EditMode.values())
-                .withInitialValue(ClientConfig.EDIT_MODE.get())
+                .withInitialValue(ClientConfig.read(ClientConfig.EDIT_MODE))
                 .displayOnlyValue()
                 .create(0, 0, editModeWidth, BUTTON_HEIGHT, Component.translatable("rpghealthbar.config.editMode"), (button, value) -> {
                     // The width rows change between presets and Edit in HUD Editor buttons.
@@ -138,8 +141,17 @@ public class RpgConfigScreen extends Screen {
         refresh();
     }
 
+    @Override
+    public void tick() {
+        // An option may be showing a value from before it was written again.
+        if (this.shownRepairs != ClientConfig.repairs()) {
+            refresh();
+        }
+    }
+
     /** Fills the rows again, keeping the scroll position. */
     private void refresh() {
+        this.shownRepairs = ClientConfig.repairs();
         if (this.list != null) {
             double scroll = this.list.getScrollAmount();
             rebuildOptions();
@@ -178,7 +190,7 @@ public class RpgConfigScreen extends Screen {
         this.list.screenWidth = this.width;
         this.previewHeight = 0;
         boolean buttonsUnderPreview = false;
-        if (ClientConfig.SHOW_PREVIEW.get() && room >= ConfigPreview.leastWidth() * MIN_PREVIEW_SCALE) {
+        if (ClientConfig.read(ClientConfig.SHOW_PREVIEW) && room >= ConfigPreview.leastWidth() * MIN_PREVIEW_SCALE) {
             int left = (this.width - reserved - PREVIEW_GAP - listWidth) / 2;
             int listX = left + reserved + PREVIEW_GAP;
             // In the middle of the space beside the rows, not up against them.
@@ -298,7 +310,7 @@ public class RpgConfigScreen extends Screen {
     @Nullable
     private Component buttonDescription(int mouseX, int mouseY) {
         if (isPointedAt(this.previewButton, mouseX, mouseY)) {
-            return Component.translatable("rpghealthbar.config.preview.tooltip." + (ClientConfig.SHOW_PREVIEW.get() ? "on" : "off"));
+            return Component.translatable("rpghealthbar.config.preview.tooltip." + (ClientConfig.read(ClientConfig.SHOW_PREVIEW) ? "on" : "off"));
         }
         if (isPointedAt(this.editModeButton, mouseX, mouseY)) {
             return ConfigOptions.description("editMode", "simple", "advanced");
@@ -354,7 +366,7 @@ public class RpgConfigScreen extends Screen {
     private void confirmReset() {
         this.options.confirmReset(() -> {
             if (this.editModeButton != null) {
-                this.editModeButton.setValue(ClientConfig.EDIT_MODE.get());
+                this.editModeButton.setValue(ClientConfig.read(ClientConfig.EDIT_MODE));
             }
             rebuildOptions();
             if (this.list != null) {
@@ -395,7 +407,7 @@ public class RpgConfigScreen extends Screen {
 
         /** Matches the label, read by narration, and the tooltip to the setting. */
         void update() {
-            String state = ClientConfig.SHOW_PREVIEW.get() ? "on" : "off";
+            String state = ClientConfig.read(ClientConfig.SHOW_PREVIEW) ? "on" : "off";
             setMessage(Component.translatable("rpghealthbar.config.preview." + state));
             this.tooltip = Tooltip.create(Component.translatable("rpghealthbar.config.preview.tooltip." + state));
         }
@@ -414,7 +426,7 @@ public class RpgConfigScreen extends Screen {
                     }
                 }
             }
-            if (!ClientConfig.SHOW_PREVIEW.get()) {
+            if (!ClientConfig.read(ClientConfig.SHOW_PREVIEW)) {
                 // Top left to bottom right, two pixels wide with a darker edge.
                 for (int i = SLASH_INSET; i < ICON_SIZE - SLASH_INSET; i++) {
                     graphics.fill(x + i, y + i, x + i + 1, y + i + 1, SLASH_COLOR);

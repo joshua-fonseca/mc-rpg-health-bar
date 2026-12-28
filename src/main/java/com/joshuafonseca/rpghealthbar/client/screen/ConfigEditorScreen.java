@@ -33,7 +33,7 @@ public class ConfigEditorScreen extends HudEditScreen {
     @Nullable
     private ConfigWindow window;
     /** The Item Name Height being edited. */
-    private int nameOffset = ClientConfig.ITEM_NAME_OFFSET.get();
+    private int nameOffset = ClientConfig.read(ClientConfig.ITEM_NAME_OFFSET);
     private boolean draggingName;
     private double nameGrabY;
     private int nameGrabTop;
@@ -41,6 +41,8 @@ public class ConfigEditorScreen extends HudEditScreen {
     /** What the settings make of the HUD, to notice when that changes. */
     @Nullable
     private Defaults shownDefaults;
+    /** {@link ClientConfig#repairs} as of the options last being shown. */
+    private int shownRepairs;
 
     /** The shown pieces at their default spots. */
     private record Defaults(Map<HudPiece, HudPosition.Bounds> pieces, HudPosition.Offset air) {
@@ -58,6 +60,7 @@ public class ConfigEditorScreen extends HudEditScreen {
         double scroll = this.window != null ? this.window.list().getScrollAmount() : 0;
         this.draggingName = false;
         this.window = new ConfigWindow(this.minecraft, this.width, this.height, this.window != null && this.window.isOpen(), this::placeControls);
+        this.shownRepairs = ClientConfig.repairs();
         this.options.addTo(this.window.list(), false);
         this.window.list().setScrollAmount(scroll);
         // First, so it's asked before the buttons under it.
@@ -73,8 +76,17 @@ public class ConfigEditorScreen extends HudEditScreen {
         HudTextPlacer.setNameEdited(false);
     }
 
+    @Override
+    public void tick() {
+        // An option may be showing a value from before it was written again.
+        if (this.shownRepairs != ClientConfig.repairs()) {
+            refresh();
+        }
+    }
+
     /** Fills the window's rows again, keeping the scroll position. */
     private void refresh() {
+        this.shownRepairs = ClientConfig.repairs();
         double scroll = this.window.list().getScrollAmount();
         this.window.list().clear();
         this.options.addTo(this.window.list(), false);
@@ -102,7 +114,7 @@ public class ConfigEditorScreen extends HudEditScreen {
 
     @Override
     boolean canEdit() {
-        return ClientConfig.ENABLED.get();
+        return ClientConfig.read(ClientConfig.ENABLED);
     }
 
     @Override
@@ -208,7 +220,7 @@ public class ConfigEditorScreen extends HudEditScreen {
 
     /** Whether there's anything to save. */
     private boolean changed() {
-        return piecesEdited() || this.nameOffset != ClientConfig.ITEM_NAME_OFFSET.get() || this.options.changed();
+        return piecesEdited() || this.nameOffset != ClientConfig.read(ClientConfig.ITEM_NAME_OFFSET) || this.options.changed();
     }
 
     /** Writes what isn't yet; the settings are written as they're changed. */
@@ -217,7 +229,7 @@ public class ConfigEditorScreen extends HudEditScreen {
         if (piecesEdited()) {
             savePieces();
         }
-        if (this.nameOffset != ClientConfig.ITEM_NAME_OFFSET.get()) {
+        if (this.nameOffset != ClientConfig.read(ClientConfig.ITEM_NAME_OFFSET)) {
             ClientConfig.set(ClientConfig.ITEM_NAME_OFFSET, this.nameOffset);
         }
     }

@@ -101,7 +101,7 @@ final class ConfigOptions {
         this.switchType = switchType;
         this.reset = reset;
         for (ModConfigSpec.ConfigValue<?> value : EDITED) {
-            this.opened.put(value, value.get());
+            this.opened.put(value, ClientConfig.read(value));
         }
     }
 
@@ -112,7 +112,7 @@ final class ConfigOptions {
 
     /** Whether a setting isn't as it was when the screen opened. */
     boolean changed() {
-        return this.opened.entrySet().stream().anyMatch(entry -> !entry.getKey().get().equals(entry.getValue()));
+        return this.opened.entrySet().stream().anyMatch(entry -> !ClientConfig.read(entry.getKey()).equals(entry.getValue()));
     }
 
     /** Puts the settings back as they were when the screen opened. */
@@ -122,7 +122,7 @@ final class ConfigOptions {
 
     @SuppressWarnings("unchecked")
     private static <T> void restore(ModConfigSpec.ConfigValue<T> value, Object opened) {
-        if (!value.get().equals(opened)) {
+        if (!ClientConfig.read(value).equals(opened)) {
             ClientConfig.set(value, (T) opened);
         }
     }
@@ -224,7 +224,7 @@ final class ConfigOptions {
             addNotes(list, texts, colors);
         }
 
-        list.addEntry(option("enabled", new Boolean[]{true, false}, ClientConfig.ENABLED.get(),
+        list.addEntry(option("enabled", new Boolean[]{true, false}, ClientConfig.read(ClientConfig.ENABLED),
                 on -> Component.translatable("rpghealthbar.config.enabled." + (on ? "on" : "off")), on -> {
                     ClientConfig.set(ClientConfig.ENABLED, on);
                     this.refresh.run();
@@ -233,7 +233,7 @@ final class ConfigOptions {
         list.addEntry(option("configType", ConfigType.values(), this.inEditor ? ConfigType.NEW : ConfigType.LEGACY, ConfigType::displayName,
                 type -> this.switchType.run(), "new", "legacy"));
         if (this.inEditor) {
-            list.addEntry(option("editMode", EditMode.values(), ClientConfig.EDIT_MODE.get(), EditMode::displayName, mode -> {
+            list.addEntry(option("editMode", EditMode.values(), ClientConfig.read(ClientConfig.EDIT_MODE), EditMode::displayName, mode -> {
                 ClientConfig.set(ClientConfig.EDIT_MODE, mode);
                 this.refresh.run();
             }, "simple", "advanced"));
@@ -243,22 +243,22 @@ final class ConfigOptions {
                 survivalDetected(), NOTE_COLOR));
         // Each click cycles Vanilla → Bar → Hidden.
         // A bar's size row comes and goes with the mode, so changing it refills the rows.
-        list.addEntry(option("armorMode", new HalfBarMode[] {HalfBarMode.VANILLA, HalfBarMode.BAR, HalfBarMode.HIDDEN}, ClientConfig.ARMOR_MODE.get(), HalfBarMode::displayName, mode -> {
+        list.addEntry(option("armorMode", new HalfBarMode[] {HalfBarMode.VANILLA, HalfBarMode.BAR, HalfBarMode.HIDDEN}, ClientConfig.read(ClientConfig.ARMOR_MODE), HalfBarMode::displayName, mode -> {
             ClientConfig.set(ClientConfig.ARMOR_MODE, mode);
             this.refresh.run();
         }, "vanilla", "bar", "hidden"));
-        addSizeRow(list, "armor", ClientConfig.ARMOR_MODE.get() == HalfBarMode.BAR, false);
-        list.addEntry(option("hungerMode", HalfBarMode.values(), ClientConfig.HUNGER_MODE.get(), HalfBarMode::displayName, mode -> {
+        addSizeRow(list, "armor", ClientConfig.read(ClientConfig.ARMOR_MODE) == HalfBarMode.BAR, false);
+        list.addEntry(option("hungerMode", HalfBarMode.values(), ClientConfig.read(ClientConfig.HUNGER_MODE), HalfBarMode::displayName, mode -> {
             ClientConfig.set(ClientConfig.HUNGER_MODE, mode);
             this.refresh.run();
         }, "vanilla", "bar", "vertical", "hidden"));
-        addSizeRow(list, "hunger", ClientConfig.HUNGER_MODE.get() == HalfBarMode.BAR, ClientConfig.HUNGER_MODE.get() == HalfBarMode.VERTICAL);
+        addSizeRow(list, "hunger", ClientConfig.read(ClientConfig.HUNGER_MODE) == HalfBarMode.BAR, ClientConfig.read(ClientConfig.HUNGER_MODE) == HalfBarMode.VERTICAL);
         if (ThirstCompat.isAvailable()) {
-            list.addEntry(option("thirstMode", ThirstMode.values(), ClientConfig.THIRST_MODE.get(), ThirstMode::displayName, mode -> {
+            list.addEntry(option("thirstMode", ThirstMode.values(), ClientConfig.read(ClientConfig.THIRST_MODE), ThirstMode::displayName, mode -> {
                 ClientConfig.set(ClientConfig.THIRST_MODE, mode);
                 this.refresh.run();
             }, "vanilla", "bar", "vertical", "hidden"));
-            addSizeRow(list, "thirst", ClientConfig.THIRST_MODE.get() == ThirstMode.BAR, ClientConfig.THIRST_MODE.get() == ThirstMode.VERTICAL);
+            addSizeRow(list, "thirst", ClientConfig.read(ClientConfig.THIRST_MODE) == ThirstMode.BAR, ClientConfig.read(ClientConfig.THIRST_MODE) == ThirstMode.VERTICAL);
         }
         list.addEntry(option("airPosition", AirPosition.values(), ClientConfig.AIR_POSITION, AirPosition::displayName, "above", "below"));
 
@@ -284,7 +284,7 @@ final class ConfigOptions {
         list.addEntry(option("xpBar", XpBarMode.values(), ClientConfig.xpBar(), XpBarMode::displayName, mode -> {
             ClientConfig.set(ClientConfig.XP_BAR, mode);
             // The choice replaces a Hidden saved before this option existed.
-            if (!ClientConfig.XP_BAR_SHOWN.get()) {
+            if (!ClientConfig.read(ClientConfig.XP_BAR_SHOWN)) {
                 ClientConfig.set(ClientConfig.XP_BAR_SHOWN, true);
             }
             this.refresh.run();
@@ -386,7 +386,7 @@ final class ConfigOptions {
     /** A "Name: [value]" row, whose button cycles through the values and saves each change. */
     private static <T> WidgetRow option(String key, T[] values, ModConfigSpec.ConfigValue<T> value, Function<T, Component> displayName,
                                         String... tooltipValues) {
-        return option(key, values, value.get(), displayName, newValue -> ClientConfig.set(value, newValue), tooltipValues);
+        return option(key, values, ClientConfig.read(value), displayName, newValue -> ClientConfig.set(value, newValue), tooltipValues);
     }
 
     /**
@@ -454,7 +454,7 @@ final class ConfigOptions {
     private static WidgetRow textOption(String key, BarText current, ModConfigSpec.EnumValue<BarText> value, @Nullable ModConfigSpec.BooleanValue legacyShown) {
         return option(key, BarText.values(), current, BarText::displayName, text -> {
             ClientConfig.set(value, text);
-            if (legacyShown != null && !legacyShown.get()) {
+            if (legacyShown != null && !ClientConfig.read(legacyShown)) {
                 ClientConfig.set(legacyShown, true);
             }
         }, "left", "right", "center", "off");

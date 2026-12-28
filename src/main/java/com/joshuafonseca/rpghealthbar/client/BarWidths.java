@@ -144,7 +144,7 @@ public final class BarWidths {
         if (settings == null) {
             return Size.PRESET;
         }
-        return new Size(settings.width().get(), settings.left() == null ? 0 : settings.left().get());
+        return new Size(ClientConfig.read(settings.width()), settings.left() == null ? 0 : ClientConfig.read(settings.left()));
     }
 
     /** The stored sizes, for the HUD Editor to start from. */
@@ -165,9 +165,9 @@ public final class BarWidths {
         sizes.forEach((piece, size) -> {
             Settings settings = SETTINGS.get(piece);
             if (settings != null) {
-                settings.width().set(size.width());
+                ClientConfig.change(settings.width(), size.width());
                 if (settings.left() != null) {
-                    settings.left().set(size.left());
+                    ClientConfig.change(settings.left(), size.left());
                 }
             }
         });
@@ -176,6 +176,6 @@ public final class BarWidths {
     /** The width in Simple mode; always half for the armor, hunger and thirst bars. */
     private static BarSize preset(HudPiece piece) {
         ModConfigSpec.EnumValue<BarSize> preset = SETTINGS.get(piece).preset();
-        return preset == null ? BarSize.HALF : preset.get();
+        return preset == null ? BarSize.HALF : ClientConfig.read(preset);
     }
 }
