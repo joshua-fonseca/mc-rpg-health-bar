@@ -1,6 +1,12 @@
 # Changelog
 
-## 2.3.0 (2026-12-28), 1.21.1 only
+## 2.4.0 (unreleased)
+
+- **Select several pieces at once** in the HUD Editor: set **Move** to **Multi-select** (it was **Moving: One**), then click and drag a box over the pieces. Drag any of them, or use the arrow keys, to move them together.
+  - Dragging a single piece still moves just that one. Clicking an empty spot deselects.
+- The config screen's **preview** now shows the HUD where you've put it, instead of at its default spot. With pieces far apart, it's a small version of the whole screen.
+
+## 2.3.0 (2026-12-28)
 
 - The **armor**, **hunger** and **thirst** bars can now be resized in **Advanced** edit mode, like the other bars: drag either end in the HUD Editor.
   - With one of them on Bar, the config screen lists its **Bar Width**, which opens the HUD Editor. Hunger and thirst on Vertical still have their **Bar Height** there.

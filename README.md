@@ -24,12 +24,12 @@ A highly customizable, client-side GUI mod. Replaces the vanilla hearts with an 
 <summary><b>Customization</b> (click to expand)</summary>
 
 - **Half-size bars:** health, mana and the XP bar can each be full or half width.
-- **Move the HUD** by dragging it: the whole set, including the XP bar and level, or each piece (armor, hunger, thirst, health, each mana bar, XP bar, air bubbles, mount health) on its own. It stays in place when you change the window size or GUI scale.
+- **Move the HUD** by dragging it: the whole set, including the XP bar and level, or each piece (armor, hunger, thirst, health, each mana bar, XP bar, air bubbles, mount health) on its own, or several at once by dragging a box over them. It stays in place when you change the window size or GUI scale.
 - **Item name height:** set how high the held item's name sits, with a preview that moves as you change it. It starts at vanilla's height, which leaves room for mods that add hotbars.
 - **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar in place of the XP bar). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 - **Text position:** the numbers on the health and mana bars can sit on the left, right or center, or be turned off.
 - **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would, so you see each change without leaving the screen.
+- **Live preview:** the config screen can show the HUD beside the options, drawn as your settings would and where you've put it, so you see each change without leaving the screen.
 - **Everything in game:** changes show on the HUD as you make them, no restart. Save Settings keeps them, and leaving without saving asks first.
 
 </details>
@@ -89,7 +89,7 @@ Defaults are in bold:
 |  | Level Text (greyed out with XP Bar on Hidden) | **Center**, Left, Right |
 |  | XP Bar Width | **Full** (18 cells, like vanilla), Half (9 cells). In Advanced mode: Edit in HUD Editor, and the XP bar is resized a cell at a time, its fill stretched over its length |
 | **Positioning** | Item Name... | Height of the held item's name: **Vanilla** (0), or pixels up (+) or down (-), down to right above the hotbar |
-|  | HUD Editor... | Drag the whole HUD (**Moving: All**) or a single piece (**Moving: One**); the arrow keys nudge it. In Advanced edit mode, drag a bar's ends (a vertical bar's top) to resize it. **Above the hotbar**, Reset puts it back |
+|  | HUD Editor... | Drag the whole HUD (**Move: All**), or just some pieces (**Move: Multi-select**): drag a single piece, or click and drag a box over several to select them, then drag any of them to move them together. The arrow keys nudge them. In Advanced edit mode, drag a bar's ends (a vertical bar's top) to resize it. **Above the hotbar**, Reset puts it back |
 
 #### The config screen
 

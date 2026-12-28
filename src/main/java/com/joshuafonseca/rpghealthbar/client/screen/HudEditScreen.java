@@ -14,9 +14,11 @@ import com.joshuafonseca.rpghealthbar.config.ThirstMode;
 import com.joshuafonseca.rpghealthbar.config.XpBarMode;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -29,16 +31,19 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The HUD Editor. Drag the whole HUD set, or one piece of it, to a new position, then Save (or Esc)
- * or Cancel. In Advanced edit mode, dragging either end of a bar resizes it (the XP bar a cell at
+ * The HUD Editor. Drag the whole HUD set, or the pieces picked by clicking one or dragging a box
+ * over several, to a new position, then Save (or Esc) or Cancel. In Advanced edit mode, dragging either end of a bar resizes it (the XP bar a cell at
  * a time), and dragging the top of an upright hunger or thirst bar changes its
  * height. In a world the real HUD follows the drag; from the title screen a
  * preview is drawn instead. Mount View shows the HUD as it is while riding, to move mount health.
  */
 public class HudEditScreen extends Screen {
     private static final int BUTTON_WIDTH = 70;
+    /** Wider, for "Move: Multi-select". */
+    private static final int MODE_BUTTON_WIDTH = 96;
     private static final int BUTTON_HEIGHT = 20;
     private static final int BUTTON_GAP = 4;
+    private static final int BUTTONS_WIDTH = MODE_BUTTON_WIDTH + (BUTTON_WIDTH + BUTTON_GAP) * 3;
     private static final int VIEW_BUTTON_WIDTH = 100;
 
     /** Title, hint and buttons; moved to whichever half of the screen the HUD isn't in. */
@@ -52,15 +57,18 @@ public class HudEditScreen extends Screen {
     private static final int CONTROLS_MARGIN = 8;
     /** Pieces can be grabbed this far outside their edges, so the thin bars are easy to pick up. */
     private static final int GRAB_MARGIN = 2;
-    /** While dragging, what's being moved is lightened by this translucent white. */
+    /** What's being moved, and the pieces picked in Multi-select, are lightened by this translucent white. */
     private static final int GRABBED_HIGHLIGHT = 0x30FFFFFF;
     /** What the cursor would grab is lightened more faintly. */
     private static final int HOVER_HIGHLIGHT = 0x18FFFFFF;
+    /** The box dragged over pieces to pick them. */
+    private static final int BOX_FILL = 0x20FFFFFF;
+    private static final int BOX_OUTLINE = 0xC0FFFFFF;
 
-    /** What dragging moves: the whole set, or one piece of it. */
+    /** What dragging moves: the whole set, or the picked pieces. */
     private enum Mode {
         ALL,
-        ONE;
+        MULTI;
 
         Component displayName() {
             return Component.translatable("rpghealthbar.edit.mode." + name().toLowerCase(Locale.ROOT));
@@ -79,7 +87,7 @@ public class HudEditScreen extends Screen {
     /** The pieces as last moved, resized or reset by the player; null until then. */
     @Nullable
     private Edited edited;
-    /** While dragging everything: the pieces where the drag started. */
+    /** While dragging: the pieces where the drag started. */
     private HudPosition.Pieces grabbedPieces = HudPosition.Pieces.NONE;
     private Mode mode = Mode.ALL;
     private boolean dragging;
@@ -88,9 +96,10 @@ public class HudEditScreen extends Screen {
     private Boolean mountView;
     /** Whether Reset was pressed, which also resets the pieces that aren't shown. */
     private boolean wasReset;
-    /** In {@link Mode#ONE}, the piece last grabbed; the arrow keys move it. */
-    @Nullable
-    private HudPiece selected;
+    /** In {@link Mode#MULTI}, the picked pieces, which dragging one of them or the arrow keys move together. */
+    private final Set<HudPiece> selected = EnumSet.noneOf(HudPiece.class);
+    /** Whether a box is being dragged from where the mouse was pressed, to pick the pieces it touches. */
+    private boolean boxing;
     private double grabX;
     private double grabY;
     /** The bars' sizes being edited, shown on the HUD as they change. */
@@ -130,24 +139,24 @@ public class HudEditScreen extends Screen {
 
     @Override
     protected void init() {
-        int totalWidth = BUTTON_WIDTH * 4 + BUTTON_GAP * 3;
-        int x = this.width / 2 - totalWidth / 2;
+        int modeX = this.width / 2 - BUTTONS_WIDTH / 2;
+        int x = modeX + MODE_BUTTON_WIDTH + BUTTON_GAP;
         int step = BUTTON_WIDTH + BUTTON_GAP;
         buttons.clear();
         buttons.add(addRenderableWidget(CycleButton.builder(Mode::displayName)
                 .withValues(Mode.values())
                 .withInitialValue(mode)
-                .withTooltip(value -> RpgConfigScreen.tooltip("moveMode", "all", "one"))
-                .create(x, 0, BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("rpghealthbar.edit.mode"), (button, value) -> {
+                .withTooltip(value -> RpgConfigScreen.tooltip("moveMode", "all", "multi"))
+                .create(modeX, 0, MODE_BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("rpghealthbar.edit.mode"), (button, value) -> {
                     mode = value;
-                    selected = null;
+                    selected.clear();
                 })));
         buttons.add(addRenderableWidget(Button.builder(Component.translatable("rpghealthbar.edit.save"), button -> save())
-                .bounds(x + step, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build()));
+                .bounds(x, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build()));
         buttons.add(addRenderableWidget(Button.builder(Component.translatable("rpghealthbar.edit.reset"), button -> reset())
-                .bounds(x + step * 2, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build()));
+                .bounds(x + step, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build()));
         buttons.add(addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> close())
-                .bounds(x + step * 3, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build()));
+                .bounds(x + step * 2, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build()));
 
         if (mountView == null) {
             mountView = HudPositionMover.mountShown(this.minecraft);
@@ -156,7 +165,7 @@ public class HudEditScreen extends Screen {
         buttons.add(addRenderableWidget(Button.builder(viewButtonName(), button -> {
                     mountView = !mountView;
                     HudPosition.setPreviewMounted(mountView);
-                    selected = null;
+                    selected.clear();
                     button.setMessage(viewButtonName());
                     placeControls();
                 })
@@ -168,6 +177,7 @@ public class HudEditScreen extends Screen {
         }
         // Also runs when the window is resized, which ends a drag: it was measured on the old size.
         dragging = false;
+        boxing = false;
         resizing = null;
         // The saved positions, or the player's changes where they'd be on this screen size once saved.
         // Always from the last change itself, so resizing back and forth doesn't shift anything.
@@ -254,7 +264,7 @@ public class HudEditScreen extends Screen {
 
     /** How many pixels of the pieces the title, hint and buttons would cover with their top at {@code y}. */
     private int coveredArea(HudLayer.Frame frame, int y) {
-        int halfWidth = Math.max(BUTTON_WIDTH * 4 + BUTTON_GAP * 3, Math.max(this.font.width(Component.translatable("rpghealthbar.edit.hint.one")),
+        int halfWidth = Math.max(BUTTONS_WIDTH, Math.max(this.font.width(Component.translatable("rpghealthbar.edit.hint.multi")),
                 this.font.width(Component.translatable("rpghealthbar.edit.hint.resize")))) / 2;
         HudPosition.Bounds controls = new HudPosition.Bounds(this.width / 2 - halfWidth, y, this.width / 2 + halfWidth, y + controlsHeight());
         int area = 0;
@@ -307,11 +317,28 @@ public class HudEditScreen extends Screen {
         setPieces(from.shiftedBy(HudPosition.clamp(delta, this.width, this.height, bounds)));
     }
 
-    /** Lets go of a piece that's no longer shown: the jump bar, once off the horse, or a mana bar whose mod turned it off. */
+    /**
+     * Moves the picked pieces by the same amount from where they are in {@code from}, as far as
+     * keeps all of them on screen, so they never shift against each other.
+     */
+    private void moveSelected(HudPosition.Pieces from, HudPosition.Offset delta) {
+        Map<HudPiece, HudPosition.Bounds> placed = HudPosition.placed(frame().pieceBounds(), from::get);
+        placed.keySet().retainAll(selected);
+        if (placed.isEmpty()) {
+            return;
+        }
+        HudPosition.Offset moved = HudPosition.clamp(delta, this.width, this.height, HudPosition.union(placed.values()));
+        HudPosition.Pieces result = pieces;
+        for (HudPiece piece : placed.keySet()) {
+            result = result.with(piece, from.get(piece).plus(moved));
+        }
+        setPieces(result);
+    }
+
+    /** Lets go of pieces that are no longer shown: the jump bar, once off the horse, or a mana bar whose mod turned it off. */
     private void dropUnshown() {
         Map<HudPiece, HudPosition.Bounds> shown = shownBounds(frame());
-        if (selected != null && !shown.containsKey(selected)) {
-            selected = null;
+        if (selected.retainAll(shown.keySet()) && selected.isEmpty()) {
             dragging = false;
         }
         if (resizing != null && !shown.containsKey(resizing.piece())) {
@@ -369,32 +396,39 @@ public class HudEditScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        dropUnshown();
         HudLayer.Frame frame = frame();
 
         HudPreview.drawIfHidden(graphics, this.minecraft, frame, false, mountView);
         drawSamples(graphics, frame);
 
         graphics.drawCenteredString(this.font, this.title, this.width / 2, controlsTop, 0xFFFFFF);
-        Edge hoveredEdge = resizing == null && !dragging && getChildAt(mouseX, mouseY).isEmpty() ? edgeAt(mouseX, mouseY) : null;
+        Edge hoveredEdge = resizing == null && !dragging && !boxing && getChildAt(mouseX, mouseY).isEmpty() ? edgeAt(mouseX, mouseY) : null;
         showResizeCursor(resizing != null ? resizing : hoveredEdge);
+        highlight(graphics, frame, selected, GRABBED_HIGHLIGHT);
+        Set<HudPiece> all = EnumSet.allOf(HudPiece.class);
         if (resizing != null) {
-            highlight(graphics, frame, resizing.piece(), GRABBED_HIGHLIGHT);
+            highlightUnselected(graphics, frame, resizing.piece(), GRABBED_HIGHLIGHT);
         } else if (hoveredEdge != null) {
-            highlight(graphics, frame, hoveredEdge.piece(), HOVER_HIGHLIGHT);
-        } else if (dragging) {
-            highlight(graphics, frame, mode == Mode.ALL ? null : selected, GRABBED_HIGHLIGHT);
+            highlightUnselected(graphics, frame, hoveredEdge.piece(), HOVER_HIGHLIGHT);
         } else if (mode == Mode.ALL) {
-            if (HudPosition.union(shownBounds(frame).values()).contains(mouseX, mouseY)) {
-                highlight(graphics, frame, null, HOVER_HIGHLIGHT);
+            if (dragging) {
+                highlight(graphics, frame, all, GRABBED_HIGHLIGHT);
+            } else if (HudPosition.union(shownBounds(frame).values()).contains(mouseX, mouseY)) {
+                highlight(graphics, frame, all, HOVER_HIGHLIGHT);
             }
-        } else {
+        } else if (boxing) {
+            HudPosition.Bounds box = selectionBox(mouseX, mouseY);
+            graphics.fill(box.left(), box.top(), box.right(), box.bottom(), BOX_FILL);
+            graphics.renderOutline(box.left(), box.top(), box.width(), box.height(), BOX_OUTLINE);
+        } else if (!dragging) {
             HudPiece hovered = pieceAt(mouseX, mouseY);
             if (hovered != null) {
-                highlight(graphics, frame, hovered, HOVER_HIGHLIGHT);
+                highlightUnselected(graphics, frame, hovered, HOVER_HIGHLIGHT);
             }
         }
 
-        String hint = mode == Mode.ALL ? "rpghealthbar.edit.hint" : "rpghealthbar.edit.hint.one";
+        String hint = mode == Mode.ALL ? "rpghealthbar.edit.hint" : "rpghealthbar.edit.hint.multi";
         graphics.drawCenteredString(this.font, Component.translatable(hint), this.width / 2, controlsTop + LINE_HEIGHT, 0xFFFFFF);
         if (BarWidths.advanced()) {
             graphics.drawCenteredString(this.font, Component.translatable("rpghealthbar.edit.hint.resize"), this.width / 2, controlsTop + LINE_HEIGHT * 2, 0xFFFFFF);
@@ -543,13 +577,26 @@ public class HudEditScreen extends Screen {
         setPieces(pieces);
     }
 
+    /** The box from where the mouse was pressed to where it is, at least a pixel each way. */
+    private HudPosition.Bounds selectionBox(double mouseX, double mouseY) {
+        return new HudPosition.Bounds(Mth.floor(Math.min(grabX, mouseX)), Mth.floor(Math.min(grabY, mouseY)),
+                Mth.floor(Math.max(grabX, mouseX)) + 1, Mth.floor(Math.max(grabY, mouseY)) + 1);
+    }
+
+    /** Lightens a piece, unless it's picked and so already is. */
+    private void highlightUnselected(GuiGraphics graphics, HudLayer.Frame frame, HudPiece piece, int color) {
+        if (!selected.contains(piece)) {
+            highlight(graphics, frame, Set.of(piece), color);
+        }
+    }
+
     /**
-     * Lightens one piece, or every piece if {@code only} is null, exactly over its own pixels so
-     * it doesn't get in the way of lining things up.
+     * Lightens pieces exactly over their own pixels, so it doesn't get in the way of lining
+     * things up.
      */
-    private void highlight(GuiGraphics graphics, HudLayer.Frame frame, @Nullable HudPiece only, int color) {
+    private void highlight(GuiGraphics graphics, HudLayer.Frame frame, Set<HudPiece> only, int color) {
         for (Map.Entry<HudPiece, HudPosition.Bounds> entry : shownBounds(frame).entrySet()) {
-            if (only == null || entry.getKey() == only) {
+            if (only.contains(entry.getKey())) {
                 HudPosition.Bounds box = entry.getValue();
                 graphics.fill(box.left(), box.top(), box.right(), box.bottom(), color);
             }
@@ -586,16 +633,25 @@ public class HudEditScreen extends Screen {
             }
             return false;
         }
+        grabX = mouseX;
+        grabY = mouseY;
         HudPiece piece = pieceAt(mouseX, mouseY);
-        if (piece != null) {
-            selected = piece;
-            dragging = true;
-            HudPosition.Offset from = drawnOffset(piece);
-            grabX = mouseX - from.x();
-            grabY = mouseY - from.y();
+        if (piece == null) {
+            // On its own, a click on nothing lets go of the picked pieces.
+            selected.clear();
+            boxing = true;
             return true;
         }
-        return false;
+        if (!selected.contains(piece)) {
+            selected.clear();
+            selected.add(piece);
+        }
+        dragging = true;
+        grabbedPieces = pieces;
+        for (HudPiece picked : selected) {
+            grabbedPieces = grabbedPieces.with(picked, drawnOffset(picked));
+        }
+        return true;
     }
 
     /** The piece under the cursor; one it's right on wins over one it's just next to. */
@@ -626,9 +682,19 @@ public class HudEditScreen extends Screen {
             HudPosition.Offset moved = new HudPosition.Offset((int) Math.round(mouseX - grabX), (int) Math.round(mouseY - grabY));
             if (mode == Mode.ALL) {
                 moveAll(grabbedPieces, moved);
-            } else if (selected != null) {
-                setPieces(pieces.with(selected, moved));
+            } else {
+                moveSelected(grabbedPieces, moved);
             }
+            return true;
+        }
+        if (boxing) {
+            HudPosition.Bounds box = selectionBox(mouseX, mouseY);
+            selected.clear();
+            shownBounds(frame()).forEach((piece, bounds) -> {
+                if (bounds.intersects(box)) {
+                    selected.add(piece);
+                }
+            });
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -637,11 +703,12 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         dragging = false;
+        boxing = false;
         resizing = null;
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    /** Arrow keys nudge the set (or the last grabbed piece) by 1 pixel, or 10 while holding Shift. */
+    /** Arrow keys nudge the set (or the picked pieces) by 1 pixel, or 10 while holding Shift. */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         int step = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? 10 : 1;
@@ -660,10 +727,15 @@ public class HudEditScreen extends Screen {
             HudPosition.Offset nudge = new HudPosition.Offset(dx, dy);
             if (mode == Mode.ALL) {
                 moveAll(pieces, nudge);
-            } else if (selected != null) {
+            } else {
                 // A piece not moved on its own may be drawn clear of others' rows; it's nudged from there.
-                HudPosition.Offset from = HudPositionMover.movedAlone(frame(), selected) ? pieces.get(selected) : drawnOffset(selected);
-                setPieces(pieces.with(selected, from.plus(nudge)));
+                HudPosition.Pieces from = pieces;
+                for (HudPiece piece : selected) {
+                    if (!HudPositionMover.movedAlone(frame(), piece)) {
+                        from = from.with(piece, drawnOffset(piece));
+                    }
+                }
+                moveSelected(from, nudge);
             }
             return true;
         }

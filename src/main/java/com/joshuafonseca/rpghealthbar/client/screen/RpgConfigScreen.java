@@ -123,8 +123,8 @@ public class RpgConfigScreen extends Screen {
      */
     private int sideWidth;
     private int descriptionY;
-    /** The preview's scale, or 0 when it isn't drawn; and its height's middle. */
-    private float previewScale;
+    /** The most height the preview takes, or 0 when it isn't drawn; and that height's middle. */
+    private int previewHeight;
     private int previewX;
     private int previewY;
     @Nullable
@@ -177,7 +177,7 @@ public class RpgConfigScreen extends Screen {
 
     /**
      * Coming back from the HUD Editor and the like: the Compatibility notes may have changed (see
-     * CompatNotes), and the bars' widths, which the preview is sized to.
+     * CompatNotes).
      */
     @Override
     public void added() {
@@ -185,7 +185,7 @@ public class RpgConfigScreen extends Screen {
         refresh();
     }
 
-    /** Fills the rows again and re-fits the preview, keeping the scroll position. */
+    /** Fills the rows again, keeping the scroll position. */
     private void refresh() {
         if (this.list != null) {
             double scroll = this.list.getScrollAmount();
@@ -514,24 +514,22 @@ public class RpgConfigScreen extends Screen {
             this.editModeButton.setPosition(this.width - EDIT_MODE_MARGIN - this.editModeButton.getWidth(), (this.layout.getHeaderHeight() - BUTTON_HEIGHT) / 2);
         }
         // The preview and the hovered option's description go left of the list. The list is placed
-        // as if centered together with a column of a set width, so it stays put as settings change
-        // the preview's size.
+        // as if centered together with a column of a set width, so it stays put as settings and
+        // positions change the preview's size.
         int listWidth = PREVIEW_ROW_WIDTH + LIST_SIDE * 2;
         int room = this.width - listWidth - PREVIEW_GAP - PREVIEW_MARGIN * 2;
         int reserved = Math.min(room, ConfigPreview.reservedWidth());
         this.list.screenWidth = this.width;
-        this.previewScale = 0;
+        this.previewHeight = 0;
         if (ClientConfig.SHOW_PREVIEW.get() && room >= ConfigPreview.leastWidth() * MIN_PREVIEW_SCALE) {
             int left = (this.width - reserved - PREVIEW_GAP - listWidth) / 2;
             int listX = left + reserved + PREVIEW_GAP;
             // In the middle of the space beside the rows, not up against them.
             this.previewX = (listX + LIST_SIDE) / 2;
             this.sideWidth = listX + LIST_SIDE - PREVIEW_MARGIN * 2;
-            int previewHeight = Math.round(this.layout.getContentHeight() * PREVIEW_HEIGHT_SHARE);
-            this.previewScale = Math.min(1.0F, Math.min((float) this.sideWidth / ConfigPreview.width(),
-                    (float) previewHeight / ConfigPreview.height()));
-            this.previewY = this.layout.getHeaderHeight() + previewHeight / 2;
-            this.descriptionY = this.layout.getHeaderHeight() + previewHeight + DESCRIPTION_TOP;
+            this.previewHeight = Math.round(this.layout.getContentHeight() * PREVIEW_HEIGHT_SHARE);
+            this.previewY = this.layout.getHeaderHeight() + this.previewHeight / 2;
+            this.descriptionY = this.layout.getHeaderHeight() + this.previewHeight + DESCRIPTION_TOP;
             this.list.rowWidth = PREVIEW_ROW_WIDTH;
             this.list.updateSizeAndPosition(listWidth, this.layout.getContentHeight(), this.layout.getHeaderHeight());
             this.list.setX(listX);
@@ -570,8 +568,9 @@ public class RpgConfigScreen extends Screen {
                 graphics.drawString(this.font, label, labelX, this.editModeButton.getY() + (BUTTON_HEIGHT - 8) / 2, LABEL_COLOR);
             }
         }
-        if (this.previewScale > 0) {
-            ConfigPreview.draw(graphics, this.font, this.previewX, this.previewY, this.previewScale);
+        if (this.previewHeight > 0) {
+            ConfigPreview.draw(graphics, this.font, this.previewX, this.previewY, this.sideWidth,
+                    this.previewHeight - PREVIEW_MARGIN);
         }
         if (side) {
             drawDescription(graphics, mouseX, mouseY);
