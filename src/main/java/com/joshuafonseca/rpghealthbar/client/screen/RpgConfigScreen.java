@@ -275,23 +275,23 @@ public class RpgConfigScreen extends Screen {
         list.addEntry(new Header(Component.translatable("rpghealthbar.config.section.armorHunger"),
                 survivalDetected(), NOTE_COLOR));
         // Each click cycles Vanilla → Bar → Hidden.
-        list.addEntry(option("armorMode", new HalfBarMode[] {HalfBarMode.VANILLA, HalfBarMode.BAR, HalfBarMode.HIDDEN}, ClientConfig.ARMOR_MODE, HalfBarMode::displayName, "vanilla", "bar", "hidden"));
-        // An upright bar's height row comes and goes with the mode, so changing it refills the rows.
+        // A bar's size row comes and goes with the mode, so changing it refills the rows.
+        list.addEntry(option("armorMode", new HalfBarMode[] {HalfBarMode.VANILLA, HalfBarMode.BAR, HalfBarMode.HIDDEN}, ClientConfig.ARMOR_MODE.get(), HalfBarMode::displayName, mode -> {
+            ClientConfig.set(ClientConfig.ARMOR_MODE, mode);
+            rebuildWidgets();
+        }, "vanilla", "bar", "hidden"));
+        addSizeRow(list, "armor", ClientConfig.ARMOR_MODE.get() == HalfBarMode.BAR, false);
         list.addEntry(option("hungerMode", HalfBarMode.values(), ClientConfig.HUNGER_MODE.get(), HalfBarMode::displayName, mode -> {
             ClientConfig.set(ClientConfig.HUNGER_MODE, mode);
             rebuildWidgets();
         }, "vanilla", "bar", "vertical", "hidden"));
-        if (BarWidths.advanced() && ClientConfig.HUNGER_MODE.get() == HalfBarMode.VERTICAL) {
-            list.addEntry(heightRow("hungerHeight"));
-        }
+        addSizeRow(list, "hunger", ClientConfig.HUNGER_MODE.get() == HalfBarMode.BAR, ClientConfig.HUNGER_MODE.get() == HalfBarMode.VERTICAL);
         if (ThirstCompat.isAvailable()) {
             list.addEntry(option("thirstMode", ThirstMode.values(), ClientConfig.THIRST_MODE.get(), ThirstMode::displayName, mode -> {
                 ClientConfig.set(ClientConfig.THIRST_MODE, mode);
                 rebuildWidgets();
             }, "vanilla", "bar", "vertical", "hidden"));
-            if (BarWidths.advanced() && ClientConfig.THIRST_MODE.get() == ThirstMode.VERTICAL) {
-                list.addEntry(heightRow("thirstHeight"));
-            }
+            addSizeRow(list, "thirst", ClientConfig.THIRST_MODE.get() == ThirstMode.BAR, ClientConfig.THIRST_MODE.get() == ThirstMode.VERTICAL);
         }
         list.addEntry(option("airPosition", AirPosition.values(), ClientConfig.AIR_POSITION, AirPosition::displayName, "above", "below"));
 
@@ -345,14 +345,26 @@ public class RpgConfigScreen extends Screen {
      */
     private WidgetRow widthOption(String key, @Nullable ForgeConfigSpec.EnumValue<BarSize> preset) {
         if (preset == null || BarWidths.advanced()) {
-            return editorRow(key, "rpghealthbar.config.editInHudEditor.tooltip");
+            return widthRow(key);
         }
         return option(key, BarSize.values(), preset, BarSize::displayName, "full", "half");
     }
 
-    /** Advanced mode only: an upright bar's height, changed in the HUD Editor. */
-    private WidgetRow heightRow(String key) {
-        return editorRow(key, "rpghealthbar.config.editInHudEditor.tooltip.height");
+    /**
+     * Advanced mode only: the armor, hunger or thirst bar's width, or an upright one's height. There's
+     * none for icons, which can't be resized, and Simple mode has no presets for these.
+     */
+    private void addSizeRow(OptionList list, String stat, boolean bar, boolean upright) {
+        if (BarWidths.advanced() && bar) {
+            list.addEntry(widthRow(stat + "Size"));
+        } else if (BarWidths.advanced() && upright) {
+            list.addEntry(editorRow(stat + "Height", "rpghealthbar.config.editInHudEditor.tooltip.height"));
+        }
+    }
+
+    /** A bar's width, changed in the HUD Editor. */
+    private WidgetRow widthRow(String key) {
+        return editorRow(key, "rpghealthbar.config.editInHudEditor.tooltip");
     }
 
     private WidgetRow editorRow(String key, String howKey) {
@@ -363,9 +375,15 @@ public class RpgConfigScreen extends Screen {
                 .described(advancedTooltip(key, howKey));
     }
 
-    /** The HUD Editor for a size's button: in Mount View for the XP bar's width with XP Bar on Hidden, to show the jump bar. */
+    /**
+     * The HUD Editor for a size's button, in a view that shows the bar: Mount View for the XP bar's
+     * width with XP Bar on Hidden, to show the jump bar, and never Mount View for hunger and thirst.
+     */
     private HudEditScreen editorFor(String key) {
-        return key.equals("xpWidth") && ClientConfig.xpBar() == XpBarMode.HIDDEN ? HudEditScreen.mountView(this) : new HudEditScreen(this);
+        if (key.equals("xpWidth") && ClientConfig.xpBar() == XpBarMode.HIDDEN) {
+            return HudEditScreen.inView(this, true);
+        }
+        return key.startsWith("hunger") || key.startsWith("thirst") ? HudEditScreen.inView(this, false) : new HudEditScreen(this);
     }
 
     /**

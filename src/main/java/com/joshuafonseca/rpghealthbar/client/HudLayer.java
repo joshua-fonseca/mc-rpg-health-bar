@@ -197,21 +197,20 @@ public class HudLayer implements IGuiOverlay {
             int left = layout.x();
             int right = left + HudLayout.WIDTH;
             int iconBottom = layout.iconRowY() + HudLayout.ICON_ROW_HEIGHT;
-            int barBottom = layout.halfBarY() + HudLayout.HALF_BAR_HEIGHT;
             if (armorMode == HalfBarMode.VANILLA) {
                 bounds.put(HudPiece.ARMOR, new HudPosition.Bounds(left, layout.iconRowY(), left + HudLayout.ICON_ROW_WIDTH, iconBottom));
             } else if (armorMode == HalfBarMode.BAR) {
-                bounds.put(HudPiece.ARMOR, new HudPosition.Bounds(left, layout.halfBarY(), left + HudLayout.HALF_BAR_WIDTH, barBottom));
+                bounds.put(HudPiece.ARMOR, barBounds(HudPiece.ARMOR, left, layout.halfBarY(), HudLayout.HALF_BAR_HEIGHT));
             }
             if (hungerMode == HalfBarMode.VANILLA) {
                 bounds.put(HudPiece.HUNGER, new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, layout.iconRowY(), right, iconBottom));
             } else if (hungerMode == HalfBarMode.BAR) {
-                bounds.put(HudPiece.HUNGER, new HudPosition.Bounds(layout.hungerX(), layout.halfBarY(), right, barBottom));
+                bounds.put(HudPiece.HUNGER, barBounds(HudPiece.HUNGER, layout.hungerX(), layout.halfBarY(), HudLayout.HALF_BAR_HEIGHT));
             }
             if (thirstRow && thirst == ThirstMode.VANILLA) {
                 bounds.put(HudPiece.THIRST, new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, layout.thirstY(), right, layout.thirstY() + HudLayout.ICON_ROW_HEIGHT));
             } else if (thirstRow && thirst == ThirstMode.BAR) {
-                bounds.put(HudPiece.THIRST, new HudPosition.Bounds(layout.hungerX(), layout.thirstY(), right, layout.thirstY() + HudLayout.HALF_BAR_HEIGHT));
+                bounds.put(HudPiece.THIRST, barBounds(HudPiece.THIRST, layout.hungerX(), layout.thirstY(), HudLayout.HALF_BAR_HEIGHT));
             }
             // Upright bars, side by side from the hotbar outward: hunger, then thirst.
             int upright = 0;
@@ -229,12 +228,11 @@ public class HudLayer implements IGuiOverlay {
             HudPosition.Bounds hunger = bounds.get(HudPiece.HUNGER);
             int mountTop = hunger != null ? hunger.bottom() - HudLayout.ICON_ROW_HEIGHT : layout.rowsTop() - HudPositionMover.ROW_HEIGHT;
             bounds.put(HudPiece.MOUNT, new HudPosition.Bounds(right - HudLayout.ICON_ROW_WIDTH, mountTop, right, mountTop + HudLayout.ICON_ROW_HEIGHT));
-            int healthLeft = left - BarWidths.left(HudPiece.HEALTH);
-            bounds.put(HudPiece.HEALTH, new HudPosition.Bounds(healthLeft, layout.healthY(), healthLeft + layout.healthWidth(), layout.healthY() + HudLayout.MAIN_BAR_HEIGHT));
+            bounds.put(HudPiece.HEALTH, barBounds(HudPiece.HEALTH, left, layout.healthY(), HudLayout.MAIN_BAR_HEIGHT));
             List<ManaSource> manaBars = ManaSource.shownBars();
             for (int row = 0; row < manaBars.size(); row++) {
                 HudPiece piece = manaBars.get(row).piece();
-                bounds.put(piece, manaBounds(layout, row, piece));
+                bounds.put(piece, barBounds(piece, left, layout.manaY(row), HudLayout.MAIN_BAR_HEIGHT));
             }
             bounds.put(HudPiece.XP, HudPosition.xpBar(screenHeight, layout));
             return bounds;
@@ -257,10 +255,10 @@ public class HudLayer implements IGuiOverlay {
             return new HudPosition.Bounds(left, screenHeight - height, left + HudLayout.MAIN_BAR_HEIGHT, screenHeight);
         }
 
-        private static HudPosition.Bounds manaBounds(HudLayout layout, int row, HudPiece piece) {
-            int top = layout.manaY(row);
-            int left = layout.x() - BarWidths.left(piece);
-            return new HudPosition.Bounds(left, top, left + BarWidths.width(piece), top + HudLayout.MAIN_BAR_HEIGHT);
+        /** A bar's default box, as {@link BarWidths} sizes it; {@code x} is where it starts unless its left end was dragged. */
+        private static HudPosition.Bounds barBounds(HudPiece piece, int x, int top, int height) {
+            int left = x - BarWidths.left(piece);
+            return new HudPosition.Bounds(left, top, left + BarWidths.width(piece), top + height);
         }
     }
 

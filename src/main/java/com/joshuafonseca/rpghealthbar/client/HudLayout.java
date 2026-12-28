@@ -16,7 +16,7 @@ public record HudLayout(int x, int top, int iconRowY, int halfBarY, int healthY,
     public static final int HALF_BAR_HEIGHT = 3;
     /** Gap between the armor and hunger bars. */
     public static final int HALF_BAR_GAP = 2;
-    /** Each of the armor and hunger bars takes half the width, minus the gap between them. */
+    /** Unless resized, each of the armor and hunger bars takes half the width, minus the gap between them. */
     public static final int HALF_BAR_WIDTH = (WIDTH - HALF_BAR_GAP) / 2;
     /** Vanilla armor and hunger icons are 9px tall. */
     public static final int ICON_ROW_HEIGHT = 9;
