@@ -76,6 +76,9 @@ public class HudEditScreen extends Screen {
     /** Each piece's shift from its default spot; null until the screen size is known in init(). */
     @Nullable
     private HudPosition.Pieces pieces;
+    /** The pieces as last moved, resized or reset by the player; null until then. */
+    @Nullable
+    private Edited edited;
     /** While dragging everything: the pieces where the drag started. */
     private HudPosition.Pieces grabbedPieces = HudPosition.Pieces.NONE;
     private Mode mode = Mode.ALL;
@@ -104,6 +107,10 @@ public class HudEditScreen extends Screen {
     private HudPosition.Bounds resizeStartBox;
     /** The resize cursor being shown, or 0 for the normal one. */
     private long shownCursor;
+
+    /** Pieces, and the screen size they were placed on. */
+    private record Edited(HudPosition.Pieces pieces, int width, int height) {
+    }
 
     /** One end of a resizable bar; for an upright bar, its top, and {@code left} is false. */
     private record Edge(HudPiece piece, boolean left) {
@@ -159,9 +166,20 @@ public class HudEditScreen extends Screen {
             sizes = new EnumMap<>(BarWidths.saved());
             BarWidths.setPreview(sizes);
         }
-        // Start from the saved positions, or re-clamp the dragged ones if the window was resized.
+        // Also runs when the window is resized, which ends a drag: it was measured on the old size.
+        dragging = false;
+        resizing = null;
+        // The saved positions, or the player's changes where they'd be on this screen size once saved.
+        // Always from the last change itself, so resizing back and forth doesn't shift anything.
         // This also places the controls.
-        setPieces(pieces != null ? pieces : frame().pieces());
+        if (edited == null) {
+            HudPosition.setPreview(null);
+            showPieces(frame().pieces());
+        } else {
+            HudLayer.Frame old = HudLayer.Frame.preview(edited.width(), edited.height());
+            showPieces(HudPosition.resized(edited.pieces(), edited.width(), edited.height(), old.pieceBounds(), old.airDefault(), wasReset,
+                    this.width, this.height));
+        }
     }
 
     /** The view the button switches to. */
@@ -237,8 +255,14 @@ public class HudEditScreen extends Screen {
         return HudLayer.Frame.preview(this.width, this.height);
     }
 
-    /** Shows the pieces where they'd be saved, each kept on screen. */
+    /** Moves the pieces, as the player asked. */
     private void setPieces(HudPosition.Pieces requested) {
+        showPieces(requested);
+        edited = new Edited(pieces, this.width, this.height);
+    }
+
+    /** Shows the pieces where they'd be saved, each kept on screen. */
+    private void showPieces(HudPosition.Pieces requested) {
         HudPosition.Pieces clamped = requested;
         for (Map.Entry<HudPiece, HudPosition.Bounds> entry : frame().pieceBounds().entrySet()) {
             clamped = clamped.with(entry.getKey(), HudPosition.clamp(requested.get(entry.getKey()), this.width, this.height, entry.getValue()));
