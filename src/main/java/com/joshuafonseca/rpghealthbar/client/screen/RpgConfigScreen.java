@@ -64,8 +64,8 @@ public class RpgConfigScreen extends Screen {
     private static final int PREVIEW_GAP = 8;
     /** Smaller than this and the preview is too small to read, so it's left out. */
     private static final float MIN_PREVIEW_SCALE = 0.7F;
-    /** How much of the height beside the list is the preview's; the description is under it. */
-    private static final float PREVIEW_HEIGHT_SHARE = 0.4F;
+    /** The most of the height beside the list the preview takes; the description is under it. */
+    private static final float PREVIEW_HEIGHT_SHARE = 0.5F;
     /** The widest a description beside the list is wrapped, and the room above it. */
     private static final int DESCRIPTION_MAX_WIDTH = 220;
     private static final int DESCRIPTION_TOP = 8;
@@ -122,7 +122,7 @@ public class RpgConfigScreen extends Screen {
      */
     private int sideWidth;
     private int descriptionY;
-    /** The most height the preview takes, or 0 when it isn't drawn; and that height's middle. */
+    /** The height the preview takes, with the space around it, or 0 when it isn't drawn; and that height's middle. */
     private int previewHeight;
     private int previewX;
     private int previewY;
@@ -152,8 +152,8 @@ public class RpgConfigScreen extends Screen {
         // change the Compatibility notes); keep the scroll position.
         double scroll = this.list != null ? this.list.getScrollAmount() : 0;
         // The preview and the hovered option's description go left of the list. The list is placed
-        // as if centered together with a column of a set width, so it stays put as settings and
-        // positions change the preview's size.
+        // as if centered together with a column of a set width, so it stays put whatever the
+        // settings and the screen's shape.
         int contentHeight = this.height - HEADER_HEIGHT - FOOTER_HEIGHT;
         int listWidth = PREVIEW_ROW_WIDTH + LIST_SIDE * 2;
         int room = this.width - listWidth - PREVIEW_GAP - PREVIEW_MARGIN * 2;
@@ -165,7 +165,8 @@ public class RpgConfigScreen extends Screen {
             // In the middle of the space beside the rows, not up against them.
             this.previewX = (listX + LIST_SIDE) / 2;
             this.sideWidth = listX + LIST_SIDE - PREVIEW_MARGIN * 2;
-            this.previewHeight = Math.round(contentHeight * PREVIEW_HEIGHT_SHARE);
+            // As tall as the screen is when shrunk to the column's width, if there's room for that.
+            this.previewHeight = Math.min(Math.round(contentHeight * PREVIEW_HEIGHT_SHARE), this.sideWidth * this.height / this.width + PREVIEW_MARGIN);
             this.previewY = HEADER_HEIGHT + this.previewHeight / 2;
             this.descriptionY = HEADER_HEIGHT + this.previewHeight + DESCRIPTION_TOP;
             this.list = new OptionList(this.minecraft, listWidth, this.height, HEADER_HEIGHT, this.height - FOOTER_HEIGHT, PREVIEW_ROW_WIDTH);
