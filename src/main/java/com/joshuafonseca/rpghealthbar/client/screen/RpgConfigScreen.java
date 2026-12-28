@@ -70,6 +70,10 @@ public class RpgConfigScreen extends Screen {
     private static final int DESCRIPTION_MAX_WIDTH = 220;
     private static final int DESCRIPTION_TOP = 8;
     private static final int DESCRIPTION_BOTTOM = 4;
+    /** The least height the longest description fits in, shrunk as far as it goes; the buttons only go above it if this is left. */
+    private static final int DESCRIPTION_MIN_HEIGHT = 64;
+    /** The narrowest the two buttons under the preview get, if the column has that much; otherwise they're as wide as the preview. */
+    private static final int SIDE_BUTTONS_MIN_WIDTH = 160;
     private static final int EDGE_SHADOW = 4;
     private static final int ROW_HEIGHT = 24;
     private static final int BUTTON_HEIGHT = 20;
@@ -126,6 +130,14 @@ public class RpgConfigScreen extends Screen {
     private int previewHeight;
     private int previewX;
     private int previewY;
+    /**
+     * Item Name and HUD Editor, under the preview. Without the preview, or the height for them there,
+     * they're null and the list has them as its last section instead.
+     */
+    @Nullable
+    private Button itemNameButton;
+    @Nullable
+    private Button hudEditorButton;
     /** Top right: Simple or Advanced, with "Edit mode:" to its left. */
     @Nullable
     private CycleButton<EditMode> editModeButton;
@@ -159,6 +171,8 @@ public class RpgConfigScreen extends Screen {
         int room = this.width - listWidth - PREVIEW_GAP - PREVIEW_MARGIN * 2;
         int reserved = Math.min(room, ConfigPreview.reservedWidth());
         this.previewHeight = 0;
+        this.itemNameButton = null;
+        this.hudEditorButton = null;
         if (ClientConfig.SHOW_PREVIEW.get() && room >= ConfigPreview.leastWidth() * MIN_PREVIEW_SCALE) {
             int left = (this.width - reserved - PREVIEW_GAP - listWidth) / 2;
             int listX = left + reserved + PREVIEW_GAP;
@@ -168,7 +182,15 @@ public class RpgConfigScreen extends Screen {
             // As tall as the screen is when shrunk to the column's width, if there's room for that.
             this.previewHeight = Math.min(Math.round(contentHeight * PREVIEW_HEIGHT_SHARE), this.sideWidth * this.height / this.width + PREVIEW_MARGIN);
             this.previewY = HEADER_HEIGHT + this.previewHeight / 2;
-            this.descriptionY = HEADER_HEIGHT + this.previewHeight + DESCRIPTION_TOP;
+            int underPreview = HEADER_HEIGHT + this.previewHeight;
+            this.descriptionY = underPreview + BUTTON_HEIGHT + DESCRIPTION_TOP;
+            if (descriptionRoom() >= DESCRIPTION_MIN_HEIGHT) {
+                this.itemNameButton = itemNameButton();
+                this.hudEditorButton = hudEditorButton();
+                placeSideButtons(underPreview);
+            } else {
+                this.descriptionY = underPreview + DESCRIPTION_TOP;
+            }
             this.list = new OptionList(this.minecraft, listWidth, this.height, HEADER_HEIGHT, this.height - FOOTER_HEIGHT, PREVIEW_ROW_WIDTH);
             this.list.setLeftPos(listX);
         } else {
@@ -202,6 +224,39 @@ public class RpgConfigScreen extends Screen {
                             ClientConfig.set(ClientConfig.EDIT_MODE, value);
                             rebuildWidgets();
                         }));
+        if (this.itemNameButton != null && this.hudEditorButton != null) {
+            addRenderableWidget(this.itemNameButton);
+            addRenderableWidget(this.hudEditorButton);
+        }
+    }
+
+    private Button itemNameButton() {
+        return Button.builder(Component.translatable("rpghealthbar.config.itemName"), button -> this.minecraft.setScreen(new ItemNameScreen(this)))
+                .size(0, BUTTON_HEIGHT)
+                .build();
+    }
+
+    private Button hudEditorButton() {
+        return Button.builder(Component.translatable("rpghealthbar.config.moveHud"), button -> this.minecraft.setScreen(new HudEditScreen(this)))
+                .size(0, BUTTON_HEIGHT)
+                .build();
+    }
+
+    /** Item Name and HUD Editor side by side at {@code y}, as wide as the preview above them. */
+    private void placeSideButtons(int y) {
+        int preview = ConfigPreview.width(this.width, this.height, this.sideWidth, this.previewHeight - PREVIEW_MARGIN);
+        int width = Math.min(this.sideWidth, Mth.clamp(preview, SIDE_BUTTONS_MIN_WIDTH, ROW_WIDTH));
+        int each = (width - BUTTON_GAP) / 2;
+        int left = this.previewX - width / 2;
+        this.itemNameButton.setWidth(each);
+        this.itemNameButton.setPosition(left, y);
+        this.hudEditorButton.setWidth(each);
+        this.hudEditorButton.setPosition(left + width - each, y);
+    }
+
+    /** The height left for a description, down to the footer. */
+    private int descriptionRoom() {
+        return this.height - FOOTER_HEIGHT - DESCRIPTION_BOTTOM - this.descriptionY;
     }
 
     @Override
@@ -327,15 +382,10 @@ public class RpgConfigScreen extends Screen {
         // Listed whatever XP Bar is on, as the jump bar has this width too.
         list.addEntry(widthOption("xpWidth", ClientConfig.XP_SIZE));
 
-        list.addEntry(new Header(Component.translatable("rpghealthbar.config.section.positioning"), null, NOTE_COLOR));
-        list.addEntry(new WidgetRow(null,
-                Button.builder(Component.translatable("rpghealthbar.config.itemName"), button -> this.minecraft.setScreen(new ItemNameScreen(this)))
-                        .size(0, BUTTON_HEIGHT)
-                        .build(),
-                Button.builder(Component.translatable("rpghealthbar.config.moveHud"), button -> this.minecraft.setScreen(new HudEditScreen(this)))
-                        .size(0, BUTTON_HEIGHT)
-                        .build())
-                .described(description("itemName"), hudEditorTooltip()));
+        if (this.itemNameButton == null) {
+            list.addEntry(new Header(Component.translatable("rpghealthbar.config.section.positioning"), null, NOTE_COLOR));
+            list.addEntry(new WidgetRow(null, itemNameButton(), hudEditorButton()).described(description("itemName"), hudEditorTooltip()));
+        }
     }
 
     /**
@@ -557,11 +607,11 @@ public class RpgConfigScreen extends Screen {
     }
 
     /**
-     * What the option under the mouse, or reached with the keyboard, does, under the preview.
+     * What the option under the mouse, or reached with the keyboard, does, under the preview and its buttons.
      * Anywhere on an option's row counts.
      */
     private void drawDescription(GuiGraphics graphics, int mouseX, int mouseY) {
-        Component text = headerDescription(mouseX, mouseY);
+        Component text = buttonDescription(mouseX, mouseY);
         if (text == null && this.list != null) {
             text = this.list.description(mouseX, mouseY);
         }
@@ -569,7 +619,7 @@ public class RpgConfigScreen extends Screen {
             return;
         }
         int width = Math.min(this.sideWidth, DESCRIPTION_MAX_WIDTH);
-        int room = this.height - FOOTER_HEIGHT - DESCRIPTION_BOTTOM - this.descriptionY;
+        int room = descriptionRoom();
         // Shrunk until it fits above the footer.
         float scale = 1.0F;
         List<FormattedCharSequence> lines = this.font.split(text, width);
@@ -586,19 +636,28 @@ public class RpgConfigScreen extends Screen {
         graphics.pose().popPose();
     }
 
-    /** The description of the preview or Edit Mode button under the mouse or focused, or null. */
+    /** The description of a button outside the list, under the mouse or focused, or null. */
     @Nullable
-    private Component headerDescription(int mouseX, int mouseY) {
-        boolean keyboard = this.minecraft.getLastInputType().isKeyboard();
-        if (this.previewButton != null
-                && (this.previewButton.isMouseOver(mouseX, mouseY) || keyboard && getFocused() == this.previewButton)) {
+    private Component buttonDescription(int mouseX, int mouseY) {
+        if (isPointedAt(this.previewButton, mouseX, mouseY)) {
             return Component.translatable("rpghealthbar.config.preview.tooltip." + (ClientConfig.SHOW_PREVIEW.get() ? "on" : "off"));
         }
-        if (this.editModeButton != null
-                && (this.editModeButton.isMouseOver(mouseX, mouseY) || keyboard && getFocused() == this.editModeButton)) {
+        if (isPointedAt(this.editModeButton, mouseX, mouseY)) {
             return description("editMode", "simple", "advanced");
         }
+        if (isPointedAt(this.itemNameButton, mouseX, mouseY)) {
+            return description("itemName");
+        }
+        if (isPointedAt(this.hudEditorButton, mouseX, mouseY)) {
+            return hudEditorTooltip();
+        }
         return null;
+    }
+
+    /** Whether {@code widget} is under the mouse, or reached with the keyboard. */
+    private boolean isPointedAt(@Nullable AbstractWidget widget, int mouseX, int mouseY) {
+        return widget != null
+                && (widget.isMouseOver(mouseX, mouseY) || this.minecraft.getLastInputType().isKeyboard() && getFocused() == widget);
     }
 
     /** Keeps the changes. */

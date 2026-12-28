@@ -5,6 +5,8 @@
 - **Select several pieces at once** in the HUD Editor: set **Move** to **Multi-select** (it was **Moving: One**), then click and drag a box over the pieces. Drag any of them, or use the arrow keys, to move them together.
   - Dragging a single piece still moves just that one. Clicking an empty spot deselects.
 - The config screen's **preview** now shows the HUD where you've put it, instead of at its default spot: a dim rectangle stands for your screen, in the same shape, with the HUD in it.
+  - It also shows where the held item's name goes, at the height you've set.
+  - The **Item Name...** and **HUD Editor...** buttons are now right under the preview. With the preview off, or in a window too small for them there, they're still at the end of the options.
 
 ## 2.3.0 (2026-12-28)
 
