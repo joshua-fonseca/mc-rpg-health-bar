@@ -48,10 +48,10 @@ public final class XpBarRenderer {
 
     /**
      * Whether the XP bar shows: with XP (not in creative), not riding something that jumps (its jump
-     * bar takes the XP bar's place), and with XP Bar on Shown.
+     * bar takes the XP bar's place), with XP Bar on Shown and without the HUD hidden (F1).
      */
     public static boolean xpBarShown(Minecraft minecraft) {
-        return xpShown(minecraft, XpBarMode.SHOWN);
+        return !minecraft.options.hideGui && xpShown(minecraft, XpBarMode.SHOWN);
     }
 
     /**
@@ -68,9 +68,9 @@ public final class XpBarRenderer {
                 && minecraft.player.jumpableVehicle() == null && ClientConfig.xpBar() == mode;
     }
 
-    /** Whether the jump bar shows: riding something that jumps, like a horse. */
+    /** Whether the jump bar shows: riding something that jumps, like a horse, without the HUD hidden (F1). */
     public static boolean jumpBarShown(Minecraft minecraft) {
-        return minecraft.player != null && minecraft.player.jumpableVehicle() != null;
+        return !minecraft.options.hideGui && minecraft.player != null && minecraft.player.jumpableVehicle() != null;
     }
 
     /** The XP bar as vanilla shows it (only with XP to gain), with its top-left at {@code (x, y)}. */

@@ -17,7 +17,7 @@ public class JumpBarOverlay implements IGuiOverlay {
     public void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
         Minecraft minecraft = gui.getMinecraft();
         // Vanilla's conditions, and hidden with F1. Off, vanilla's own jump bar is drawn instead.
-        if (!ClientConfig.ENABLED.get() || !XpBarRenderer.jumpBarShown(minecraft) || minecraft.options.hideGui) {
+        if (!ClientConfig.ENABLED.get() || !XpBarRenderer.jumpBarShown(minecraft)) {
             return;
         }
         gui.setupOverlayRenderState(true, false);
