@@ -82,9 +82,9 @@ Selecting a spell via spell wheel, the mana bar blinks according to how much man
     * For health and mana you can put their labels in the center or at either end, or hide it.
     * For the XP bar you can put the level number in the center or at either end, show **just the level number**, or hide the XP bar entirely.
 *   **Item name height:** drag the held item's name up or down. It starts at vanilla's height, which leaves room for mods that add hotbars.
-*   **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
+*   **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar, which shares its spot and width with the XP bar). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 *   **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-*   **Options over your HUD:** the config opens right on your HUD, with every option in a small window you can move, open and close, so you see each change as you make it. Prefer a separate screen? Set **Config type** to **Legacy**: it lists the options beside a preview of the HUD.
+*   **Options over your HUD:** the config opens right on your HUD, with every option in a small window you can move, resize, open and close, so you see each change as you make it. Prefer a separate screen? Set **Config type** to **Legacy**: it lists the options beside a preview of the HUD.
 *   **Everything in game:** changes show on the HUD as you make them, no restart. Save keeps them, and leaving without saving asks first.
 
 #### The config: your HUD, with the options in a window
@@ -93,7 +93,7 @@ Selecting a spell via spell wheel, the mana bar blinks according to how much man
 
 #### The window closed, as it first opens
 
-![The same screen with the window closed: just a thin bar with a menu icon and "RPG Health Bar Config"](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/config-closed.png)
+![The same screen with the window closed: just a thin bar with a menu icon, "RPG Health Bar Config" and an arrow that shows it opens](https://raw.githubusercontent.com/joshua-fonseca/mc-rpg-health-bar/main/docs/images/config-closed.png)
 
 #### Moving the whole HUD
 

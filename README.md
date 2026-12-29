@@ -26,10 +26,10 @@ A highly customizable, client-side GUI mod. Replaces the vanilla hearts with an 
 - **Half-size bars:** health, mana and the XP bar can each be full or half width.
 - **Move the HUD** by dragging it: the whole set, including the XP bar and level, or each piece (armor, hunger, thirst, health, each mana bar, XP bar, air bubbles, mount health) on its own, or several at once by dragging a box over them. It stays in place when you change the window size or GUI scale.
 - **Item name height:** drag the held item's name up or down. It starts at vanilla's height, which leaves room for mods that add hotbars.
-- **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar in place of the XP bar). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
+- **Air bubbles and mount health** can be dragged anywhere (**Mount View** in the HUD Editor shows mount health, and the horse's jump bar in place of the XP bar, which it shares its spot and width with). By default the bubbles sit above hunger and mount health's rows stack upward, like vanilla; with **Below**, the bubbles start under hunger and the rows stack downward, for layouts with health or mana above hunger.
 - **Text position:** the numbers on the health and mana bars can sit on the left, right or center, or be turned off.
 - **On/off switch:** turn the whole mod off for a fully vanilla HUD, and back on, without losing your settings.
-- **Options over your HUD:** the config opens right on your HUD, with every option in a small window you can move, open and close, so you see each change as you make it. Prefer a separate screen? Set **Config type** to **Legacy**: it lists the options beside a preview of the HUD.
+- **Options over your HUD:** the config opens right on your HUD, with every option in a small window you can move, resize, open and close, so you see each change as you make it. Prefer a separate screen? Set **Config type** to **Legacy**: it lists the options beside a preview of the HUD.
 - **Everything in game:** changes show on the HUD as you make them, no restart. Save keeps them, and leaving without saving asks first.
 
 </details>
@@ -60,9 +60,9 @@ A highly customizable, client-side GUI mod. Replaces the vanilla hearts with an 
 
 ## Settings
 
-Open them from **Mods → RPG Health Bar → Config** (the Mods button is also in the pause menu). This opens the HUD Editor. Click **RPG Health Bar Config** at the top left to open or close the window with the options, and drag it to move it. Hover over an option's button to see what each value does.
+Open them from **Mods → RPG Health Bar → Config** (the Mods button is also in the pause menu). This opens the HUD Editor. Click **RPG Health Bar Config** at the top left to open or close the window with the options, and drag it to move it. Drag its right or bottom edge, or the corner, to resize it. After a few seconds without the mouse on it, it turns see-through, so you can see the HUD behind it. Hover over an option's button to see what each value does.
 
-Changes show on the HUD right away. **Save** keeps everything, **Cancel** puts it back, and Esc asks whether to save if you changed anything. **Reset** puts the HUD back above the hotbar with its usual sizes and item name height, and **Reset to Defaults**, at the end of the options, resets the options too.
+Changes show on the HUD right away. **Save** keeps everything, **Cancel** puts it back, and Esc asks whether to save if you changed anything. **Reset** puts the HUD back above the hotbar with its usual sizes and item name height, and **Reset to Defaults**, at the end of the options, resets the options too. It asks first, then saves right away, so **Cancel** can't undo it.
 
 With **Config type** on **Legacy**, a screen of options opens instead, with the HUD Editor and the item name's height on pages of their own.
 
@@ -72,7 +72,7 @@ Defaults are in bold:
 |---|---|---|
 |  | Mod state | **Enabled**, Disabled (a fully vanilla HUD; your settings are kept) |
 |  | Config type | **New** (the HUD Editor, with the options in a window over it), Legacy (a screen of options with a preview, and the HUD Editor on its own page) |
-|  | Edit mode (at the top right in Legacy) | **Simple** (preset widths), Advanced (every bar's width and the vertical bars' heights are set by dragging their ends in the HUD Editor, instead of with the width options) |
+|  | Edit mode | **Simple** (preset widths), Advanced (every bar's width and the vertical bars' heights are set by dragging their ends in the HUD Editor, instead of with the width options) |
 | **Armor + Hunger** | Armor | **Default** (armor icons, or another mod's armor display), Bar, Hidden |
 |  | Hunger | **Default** (hunger icons, or another mod's hunger display), Bar, Vertical (an upright bar beside the hotbar), Hidden |
 |  | Thirst (only with Thirst Was Taken 2) | **Default** (its droplet icons, above hunger), Bar (above the hunger bar), Vertical (an upright bar beside the hotbar), Hidden |
@@ -102,7 +102,7 @@ Defaults are in bold:
 
 #### The window closed, as it first opens
 
-![The same screen with the window closed: just a thin bar with a menu icon and "RPG Health Bar Config"](docs/images/config-closed.png)
+![The same screen with the window closed: just a thin bar with a menu icon, "RPG Health Bar Config" and an arrow that shows it opens](docs/images/config-closed.png)
 
 #### Moving the whole HUD
 
