@@ -16,6 +16,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -228,6 +229,12 @@ public class RpgConfigScreen extends Screen {
     /** The height left for a description, down to the footer. */
     private int descriptionRoom() {
         return this.height - this.layout.getFooterHeight() - DESCRIPTION_BOTTOM - this.descriptionY;
+    }
+
+    /** Every button's tooltip comes through here on its way to being drawn. */
+    @Override
+    public void setTooltipForNextRenderPass(Tooltip tooltip, ClientTooltipPositioner positioner, boolean override) {
+        super.setTooltipForNextRenderPass(tooltip, Tooltips.onScreen(this, tooltip, positioner), override);
     }
 
     @Override
