@@ -180,12 +180,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
     /** The mouse was let go, anywhere: ends a drag of the bar, or opens or closes the window if it was only clicked. */
     void release() {
-        if (!this.pressed) {
-            return;
-        }
+        boolean clicked = this.pressed && !this.dragged;
         this.pressed = false;
-        if (this.dragged) {
-        } else {
+        if (clicked) {
             toggle();
         }
     }
