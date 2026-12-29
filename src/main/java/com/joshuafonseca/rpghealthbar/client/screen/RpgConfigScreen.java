@@ -85,18 +85,15 @@ public class RpgConfigScreen extends Screen {
     @Nullable
     private PreviewButton previewButton;
     private final Tooltip editModeTooltip = ConfigOptions.tooltip("editMode", "simple", "advanced");
-    /** {@link ClientConfig#repairs} as of the options last being shown. */
-    private int shownRepairs;
 
     public RpgConfigScreen(Screen parent) {
         super(Component.translatable("rpghealthbar.config.title"));
         this.parent = parent;
-        this.options = new ConfigOptions(this, false, this::rebuildWidgets, () -> leave(this::openNewType), this::confirmReset);
+        this.options = new ConfigOptions(this, false, () -> leave(this::openNewType), this::confirmReset);
     }
 
     @Override
     protected void init() {
-        this.shownRepairs = ClientConfig.repairs();
         // Rebuilt on resize and when coming back from Item Name or the HUD Editor (which can
         // change the Compatibility notes); keep the scroll position.
         double scroll = this.list != null ? this.list.getScrollAmount() : 0;
@@ -184,16 +181,21 @@ public class RpgConfigScreen extends Screen {
         return this.height - FOOTER_HEIGHT - DESCRIPTION_BOTTOM - this.descriptionY;
     }
 
-    @Override
-    public void tick() {
-        // An option may be showing a value from before it was written again.
-        if (this.shownRepairs != ClientConfig.repairs()) {
-            rebuildWidgets();
+    /** Shows the settings as they are now. Rebuilding drops the focus, so the option that had it gets it back. */
+    private void refresh() {
+        ConfigOptions.OptionList.Spot focused = getFocused() == this.list ? this.list.focusedSpot() : null;
+        rebuildWidgets();
+        if (focused != null) {
+            this.list.focus(focused);
+            setFocused(this.list);
         }
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (this.options.outdated()) {
+            refresh();
+        }
         renderBackground(graphics);
         boolean side = this.sideWidth > 0;
         // Set every frame: a clicked button drops its tooltip.

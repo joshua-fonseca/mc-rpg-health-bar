@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -298,7 +299,7 @@ public final class BarRenderer {
     private static ResourceLocation texture(Style style) {
         ResourceLocation location = TEXTURES.get(style);
         if (location == null) {
-            location = new ResourceLocation(RpgHealthBar.MODID, String.format("bar/%08x_%dx%d%s",
+            location = new ResourceLocation(RpgHealthBar.MODID, String.format(Locale.ROOT, "bar/%08x_%dx%d%s",
                     style.color(), style.width(), style.height(), style.framed() ? "_framed" : ""));
             Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(paint(style)));
             TEXTURES.put(style, location);

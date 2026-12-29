@@ -1,5 +1,6 @@
 package com.joshuafonseca.rpghealthbar.client.screen;
 
+import com.google.common.collect.ImmutableList;
 import com.joshuafonseca.rpghealthbar.client.BarWidths;
 import com.joshuafonseca.rpghealthbar.compat.AppleSkinCompat;
 import com.joshuafonseca.rpghealthbar.compat.CompatNotes;
@@ -85,29 +86,25 @@ final class ConfigOptions {
     private final Screen screen;
     /** In the window over the HUD Editor, which has no use for the buttons that open it. */
     private final boolean inEditor;
-    /** Fills the rows again, after a change that adds or removes some. */
-    private final Runnable refresh;
     /** Opens the other config type's screen. */
     private final Runnable switchType;
     private final Runnable reset;
     private final Map<ForgeConfigSpec.ConfigValue<?>, Object> opened = new HashMap<>();
     /** Whether the compatibility notes are shown; they start hidden. */
     private boolean compatOpen;
+    /** A change added or removed some rows since they were last added. */
+    private boolean rowsChanged;
+    /** {@link ClientConfig#repairs} as of the rows last being added. */
+    private int shownRepairs;
 
-    ConfigOptions(Screen screen, boolean inEditor, Runnable refresh, Runnable switchType, Runnable reset) {
+    ConfigOptions(Screen screen, boolean inEditor, Runnable switchType, Runnable reset) {
         this.screen = screen;
         this.inEditor = inEditor;
-        this.refresh = refresh;
         this.switchType = switchType;
         this.reset = reset;
         for (ForgeConfigSpec.ConfigValue<?> value : EDITED) {
             this.opened.put(value, ClientConfig.read(value));
         }
-    }
-
-    /** Whether the notes are open, which are wrapped to the rows' width. */
-    boolean notesOpen() {
-        return this.compatOpen;
     }
 
     /** Whether a setting isn't as it was when the screen opened. */
@@ -202,13 +199,24 @@ final class ConfigOptions {
         }
     }
 
+    /**
+     * Whether the rows have to be added again to show the settings as they are. Asked each frame
+     * rather than done on the click that changed one, as that still focuses its row afterwards.
+     */
+    boolean outdated() {
+        // An option may also be showing a value from before it was written again.
+        return this.rowsChanged || this.shownRepairs != ClientConfig.repairs();
+    }
+
     void addTo(OptionList list, boolean positioning) {
+        this.rowsChanged = false;
+        this.shownRepairs = ClientConfig.repairs();
         // Compatibility notes: a + button and its label open them; a supported mod that's too
         // old, or that couldn't be read, is listed, otherwise a line says all is well.
         List<CompatNotes.Note> notes = CompatNotes.notes();
         list.addEntry(new CompatRow(notes.size(), this.compatOpen, () -> {
             this.compatOpen = !this.compatOpen;
-            this.refresh.run();
+            this.rowsChanged = true;
         }));
         if (this.compatOpen) {
             List<Component> texts = new ArrayList<>();
@@ -227,7 +235,7 @@ final class ConfigOptions {
         list.addEntry(option("enabled", new Boolean[]{true, false}, ClientConfig.read(ClientConfig.ENABLED),
                 on -> Component.translatable("rpghealthbar.config.enabled." + (on ? "on" : "off")), on -> {
                     ClientConfig.set(ClientConfig.ENABLED, on);
-                    this.refresh.run();
+                    this.rowsChanged = true;
                 }, "on", "off"));
         // Saved only once the other screen opens, which may ask about unsaved changes first.
         list.addEntry(option("configType", ConfigType.values(), this.inEditor ? ConfigType.NEW : ConfigType.LEGACY, ConfigType::displayName,
@@ -235,7 +243,7 @@ final class ConfigOptions {
         if (this.inEditor) {
             list.addEntry(option("editMode", EditMode.values(), ClientConfig.read(ClientConfig.EDIT_MODE), EditMode::displayName, mode -> {
                 ClientConfig.set(ClientConfig.EDIT_MODE, mode);
-                this.refresh.run();
+                this.rowsChanged = true;
             }, "simple", "advanced"));
         }
 
@@ -245,18 +253,18 @@ final class ConfigOptions {
         // A bar's size row comes and goes with the mode, so changing it refills the rows.
         list.addEntry(option("armorMode", new HalfBarMode[] {HalfBarMode.VANILLA, HalfBarMode.BAR, HalfBarMode.HIDDEN}, ClientConfig.read(ClientConfig.ARMOR_MODE), HalfBarMode::displayName, mode -> {
             ClientConfig.set(ClientConfig.ARMOR_MODE, mode);
-            this.refresh.run();
+            this.rowsChanged = true;
         }, "vanilla", "bar", "hidden"));
         addSizeRow(list, "armor", ClientConfig.read(ClientConfig.ARMOR_MODE) == HalfBarMode.BAR, false);
         list.addEntry(option("hungerMode", HalfBarMode.values(), ClientConfig.read(ClientConfig.HUNGER_MODE), HalfBarMode::displayName, mode -> {
             ClientConfig.set(ClientConfig.HUNGER_MODE, mode);
-            this.refresh.run();
+            this.rowsChanged = true;
         }, "vanilla", "bar", "vertical", "hidden"));
         addSizeRow(list, "hunger", ClientConfig.read(ClientConfig.HUNGER_MODE) == HalfBarMode.BAR, ClientConfig.read(ClientConfig.HUNGER_MODE) == HalfBarMode.VERTICAL);
         if (ThirstCompat.isAvailable()) {
             list.addEntry(option("thirstMode", ThirstMode.values(), ClientConfig.read(ClientConfig.THIRST_MODE), ThirstMode::displayName, mode -> {
                 ClientConfig.set(ClientConfig.THIRST_MODE, mode);
-                this.refresh.run();
+                this.rowsChanged = true;
             }, "vanilla", "bar", "vertical", "hidden"));
             addSizeRow(list, "thirst", ClientConfig.read(ClientConfig.THIRST_MODE) == ThirstMode.BAR, ClientConfig.read(ClientConfig.THIRST_MODE) == ThirstMode.VERTICAL);
         }
@@ -287,7 +295,7 @@ final class ConfigOptions {
             if (!ClientConfig.read(ClientConfig.XP_BAR_SHOWN)) {
                 ClientConfig.set(ClientConfig.XP_BAR_SHOWN, true);
             }
-            this.refresh.run();
+            this.rowsChanged = true;
         }, "shown", "level_only", "hidden"));
         // Without a level there's no place for it to set, so it's greyed out.
         list.addEntry(option("levelText", LevelText.values(), ClientConfig.LEVEL_TEXT, LevelText::displayName, "center", "left", "right")
@@ -494,26 +502,37 @@ final class ConfigOptions {
             return super.addEntry(row);
         }
 
-        /** Adds every row again with fresh values, and keeps the focus on the same option and the scroll position. */
-        void refill(Runnable addRows) {
-            double scroll = getScrollAmount();
+        /** An option's place in the list: its row, and which of the row's buttons it is. */
+        record Spot(int row, int widget) {
+        }
+
+        /** The focused option's place, or null without one. */
+        @Nullable
+        Spot focusedSpot() {
             Row focused = getFocused();
             int row = children().indexOf(focused);
             int widget = row < 0 ? -1 : focused.children().indexOf(focused.getFocused());
-            setFocused(null);
-            clear();
-            addRows.run();
-            if (widget >= 0 && row < children().size() && widget < children().get(row).children().size()) {
-                Row fresh = children().get(row);
-                fresh.setFocused(fresh.children().get(widget));
-                setFocused(fresh);
-            }
-            setScrollAmount(scroll);
+            return widget < 0 ? null : new Spot(row, widget);
         }
 
-        /** Removes every row, so they can be added again with fresh values. */
-        void clear() {
+        /** Focuses the option there, if there still is one. */
+        void focus(@Nullable Spot spot) {
+            if (spot != null && spot.row() < children().size() && spot.widget() < children().get(spot.row()).children().size()) {
+                Row row = children().get(spot.row());
+                row.setFocused(row.children().get(spot.widget()));
+                setFocused(row);
+            }
+        }
+
+        /** Adds every row again with fresh values, and keeps the focus on the same option and the scroll position. */
+        void refill(Runnable addRows) {
+            double scroll = getScrollAmount();
+            Spot focused = focusedSpot();
+            setFocused(null);
             clearEntries();
+            addRows.run();
+            focus(focused);
+            setScrollAmount(scroll);
         }
 
         /**
@@ -547,6 +566,10 @@ final class ConfigOptions {
         }
     }
 
+    /**
+     * The rows give their widgets as Guava lists, like vanilla's: the list looks up a row's focused
+     * widget in them when an arrow key is pressed, and it may have none, which List.of throws for.
+     */
     abstract static class Row extends ContainerObjectSelectionList.Entry<Row> {
     }
 
@@ -579,12 +602,12 @@ final class ConfigOptions {
 
         @Override
         public List<? extends GuiEventListener> children() {
-            return List.of();
+            return ImmutableList.of();
         }
 
         @Override
         public List<? extends NarratableEntry> narratables() {
-            return List.of();
+            return ImmutableList.of();
         }
     }
 
@@ -629,6 +652,8 @@ final class ConfigOptions {
                     && mouseY >= this.labelTop && mouseY < this.labelTop + BUTTON_HEIGHT) {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 this.toggle.run();
+                // As if the button was clicked, so the keyboard goes on from it.
+                setFocused(this.button);
                 return true;
             }
             return false;
@@ -636,12 +661,12 @@ final class ConfigOptions {
 
         @Override
         public List<? extends GuiEventListener> children() {
-            return List.of(this.button);
+            return ImmutableList.of(this.button);
         }
 
         @Override
         public List<? extends NarratableEntry> narratables() {
-            return List.of(this.button);
+            return ImmutableList.of(this.button);
         }
     }
 
@@ -675,12 +700,12 @@ final class ConfigOptions {
 
         @Override
         public List<? extends GuiEventListener> children() {
-            return List.of();
+            return ImmutableList.of();
         }
 
         @Override
         public List<? extends NarratableEntry> narratables() {
-            return List.of();
+            return ImmutableList.of();
         }
     }
 
@@ -699,7 +724,7 @@ final class ConfigOptions {
 
         WidgetRow(@Nullable Component label, AbstractWidget... widgets) {
             this.label = label;
-            this.widgets = List.of(widgets);
+            this.widgets = ImmutableList.copyOf(widgets);
         }
 
         WidgetRow described(Component... descriptions) {
