@@ -1,5 +1,6 @@
 package com.joshuafonseca.rpghealthbar.client.screen;
 
+import com.google.common.collect.ImmutableList;
 import com.joshuafonseca.rpghealthbar.client.HudPosition;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private static final int ICON_LINES = 3;
     private static final int ICON_LINE_GAP = 3;
     private static final int ICON_TEXT_GAP = 6;
+    /** At the right end: down while closed, as the options open under the bar, and up while open. An odd width, so it has a tip. */
+    private static final int ARROW_WIDTH = 7;
+    private static final int ARROW_HEIGHT = (ARROW_WIDTH + 1) / 2;
     /** Fits the longest option's name beside its button. */
     private static final int ROW_WIDTH = 256;
     /** The same on both sides, as clicks are matched to rows from the list's middle; the scrollbar is in the right one. */
@@ -45,7 +49,7 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private static final int CLICK_SLACK = 3;
 
     private static final int BAR_COLOR = 0xF0202020;
-    private static final int BAR_HOVER_COLOR = 0xF0383838;
+    private static final int BAR_HOVER_COLOR = 0xF0404040;
     private static final int BODY_COLOR = 0xF0101010;
     private static final int OUTLINE_COLOR = 0xFF606060;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
@@ -95,7 +99,8 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     }
 
     private int width() {
-        int closed = BAR_PADDING + ICON_WIDTH + ICON_TEXT_GAP + Minecraft.getInstance().font.width(this.title) + BAR_PADDING;
+        int closed = BAR_PADDING + ICON_WIDTH + ICON_TEXT_GAP + Minecraft.getInstance().font.width(this.title)
+                + ICON_TEXT_GAP + ARROW_WIDTH + BAR_PADDING;
         return this.open ? Math.max(OPEN_WIDTH, closed) : closed;
     }
 
@@ -188,7 +193,7 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
     @Override
     public List<? extends GuiEventListener> children() {
-        return this.open ? List.of(this.bar, this.list) : List.of(this.bar);
+        return this.open ? ImmutableList.of(this.bar, this.list) : ImmutableList.of(this.bar);
     }
 
     @Override
@@ -223,7 +228,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fill(getX(), getY(), getX() + this.width, getY() + BAR_HEIGHT, isHoveredOrFocused() ? BAR_HOVER_COLOR : BAR_COLOR);
+            // It stays focused after a click, which only counts with the keyboard, so hovering still shows.
+            boolean lit = isHovered() || isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
+            graphics.fill(getX(), getY(), getX() + this.width, getY() + BAR_HEIGHT, lit ? BAR_HOVER_COLOR : BAR_COLOR);
             int iconX = getX() + BAR_PADDING;
             int iconY = getY() + (BAR_HEIGHT - (ICON_LINES - 1) * ICON_LINE_GAP) / 2;
             for (int i = 0; i < ICON_LINES; i++) {
@@ -231,6 +238,12 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
             }
             Font font = Minecraft.getInstance().font;
             graphics.drawString(font, ConfigWindow.this.title, iconX + ICON_WIDTH + ICON_TEXT_GAP, getY() + (BAR_HEIGHT - 8) / 2, TEXT_COLOR);
+            int arrowX = getX() + this.width - BAR_PADDING - ARROW_WIDTH;
+            int arrowY = getY() + (BAR_HEIGHT - ARROW_HEIGHT) / 2;
+            for (int i = 0; i < ARROW_HEIGHT; i++) {
+                int inset = ConfigWindow.this.open ? ARROW_HEIGHT - 1 - i : i;
+                graphics.fill(arrowX + inset, arrowY + i, arrowX + ARROW_WIDTH - inset, arrowY + i + 1, TEXT_COLOR);
+            }
         }
     }
 
