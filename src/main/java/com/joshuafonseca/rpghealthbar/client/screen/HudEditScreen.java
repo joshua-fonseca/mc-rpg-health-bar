@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,9 +59,8 @@ public class HudEditScreen extends Screen {
 
     /** A bar's end can be grabbed this far either side of it. */
     private static final int EDGE_MARGIN = 2;
-    /** The system's resize cursors, shown over a bar's end; each made the first time it's needed. */
-    private static long widthCursor;
-    private static long heightCursor;
+    /** The system's resize cursors by shape, each made the first time it's needed; 0 for one it doesn't have. */
+    private static final Map<Integer, Long> CURSORS = new HashMap<>();
     private static final int CONTROLS_MARGIN = 8;
     /** Pieces can be grabbed this far outside their edges, so the thin bars are easy to pick up. */
     private static final int GRAB_MARGIN = 2;
@@ -482,7 +482,7 @@ public class HudEditScreen extends Screen {
         HudPosition.setPreview(null);
         HudPosition.setPreviewMounted(null);
         BarWidths.setPreview(null);
-        showResizeCursor(null);
+        setCursor(0);
     }
 
     @Override
@@ -628,18 +628,27 @@ public class HudEditScreen extends Screen {
 
     /** Shows the resize cursor for the bar end, left-right or up-down, or the normal one for null. */
     private void showResizeCursor(@Nullable Edge edge) {
-        long cursor = 0;
-        if (edge != null && edge.piece().isUpright()) {
-            if (heightCursor == 0) {
-                heightCursor = GLFW.glfwCreateStandardCursor(GLFW.GLFW_VRESIZE_CURSOR);
-            }
-            cursor = heightCursor;
-        } else if (edge != null) {
-            if (widthCursor == 0) {
-                widthCursor = GLFW.glfwCreateStandardCursor(GLFW.GLFW_HRESIZE_CURSOR);
-            }
-            cursor = widthCursor;
+        boolean upright = edge != null && edge.piece().isUpright();
+        showResizeCursor(edge != null && !upright, upright);
+    }
+
+    /** Shows the cursor for resizing something's width, height or both, or the normal one for neither. */
+    void showResizeCursor(boolean width, boolean height) {
+        long cursor = width && height ? cursor(GLFW.GLFW_RESIZE_NWSE_CURSOR) : 0;
+        if (cursor == 0 && width) {
+            // Also for both, on systems without a diagonal one.
+            cursor = cursor(GLFW.GLFW_HRESIZE_CURSOR);
+        } else if (cursor == 0 && height) {
+            cursor = cursor(GLFW.GLFW_VRESIZE_CURSOR);
         }
+        setCursor(cursor);
+    }
+
+    private static long cursor(int shape) {
+        return CURSORS.computeIfAbsent(shape, GLFW::glfwCreateStandardCursor);
+    }
+
+    private void setCursor(long cursor) {
         if (cursor != shownCursor) {
             GLFW.glfwSetCursor(this.minecraft.getWindow().getWindow(), cursor);
             shownCursor = cursor;

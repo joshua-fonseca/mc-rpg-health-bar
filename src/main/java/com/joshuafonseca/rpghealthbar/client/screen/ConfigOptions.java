@@ -96,6 +96,8 @@ final class ConfigOptions {
     private boolean rowsChanged;
     /** {@link ClientConfig#repairs} as of the rows last being added. */
     private int shownRepairs;
+    /** The rows' width as of then, which the notes are wrapped to. */
+    private int shownWidth;
 
     ConfigOptions(Screen screen, boolean inEditor, Runnable switchType, Runnable reset) {
         this.screen = screen;
@@ -105,11 +107,6 @@ final class ConfigOptions {
         for (ModConfigSpec.ConfigValue<?> value : EDITED) {
             this.opened.put(value, ClientConfig.read(value));
         }
-    }
-
-    /** Whether the notes are open, which are wrapped to the rows' width. */
-    boolean notesOpen() {
-        return this.compatOpen;
     }
 
     /** Whether a setting isn't as it was when the screen opened. */
@@ -208,14 +205,15 @@ final class ConfigOptions {
      * Whether the rows have to be added again to show the settings as they are. Asked each frame
      * rather than done on the click that changed one, as that still focuses its row afterwards.
      */
-    boolean outdated() {
+    boolean outdated(OptionList list) {
         // An option may also be showing a value from before it was written again.
-        return this.rowsChanged || this.shownRepairs != ClientConfig.repairs();
+        return this.rowsChanged || this.shownRepairs != ClientConfig.repairs() || this.compatOpen && this.shownWidth != list.getRowWidth();
     }
 
     void addTo(OptionList list, boolean positioning) {
         this.rowsChanged = false;
         this.shownRepairs = ClientConfig.repairs();
+        this.shownWidth = list.getRowWidth();
         // Compatibility notes: a + button and its label open them; a supported mod that's too
         // old, or that couldn't be read, is listed, otherwise a line says all is well.
         List<CompatNotes.Note> notes = CompatNotes.notes();

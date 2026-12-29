@@ -40,7 +40,13 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private static final int OPEN_WIDTH = LIST_PADDING + ROW_WIDTH + LIST_PADDING;
     /** The most of the screen's height the options take; at least a few rows. */
     private static final float LIST_HEIGHT_SHARE = 0.6F;
-    private static final int MIN_LIST_HEIGHT = ConfigOptions.ROW_HEIGHT * 5;
+    private static final int USUAL_LEAST_LIST_HEIGHT = ConfigOptions.ROW_HEIGHT * 5;
+    private static final int MIN_LIST_HEIGHT = ConfigOptions.ROW_HEIGHT * 3;
+    /** How far in and out of the open window its right and bottom edges can be grabbed; not onto the scrollbar. */
+    private static final int EDGE_INSIDE = 2;
+    private static final int EDGE_OUTSIDE = 3;
+    /** This near the corner, an edge resizes the window both ways. */
+    private static final int CORNER = 10;
     /** From the screen's corner, until it's moved. */
     static final int MARGIN = 4;
     /** Where the closed window ends until it's moved. */
@@ -52,6 +58,7 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private static final int BAR_HOVER_COLOR = 0xF0404040;
     private static final int BODY_COLOR = 0xF0101010;
     private static final int OUTLINE_COLOR = 0xFF606060;
+    private static final int EDGE_HOVER_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     /** Over the samples and highlights of the HUD Editor, and under tooltips. */
     private static final int DEPTH = 200;
@@ -59,6 +66,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     /** Where it was last dragged to, until the game closes. Kept on screen when shown, so it can be further out. */
     private static int wantedX = MARGIN;
     private static int wantedY = MARGIN;
+    /** The size it was last dragged to, likewise. Until then it's as narrow as it gets, and 0 is the usual height. */
+    private static int wantedWidth = OPEN_WIDTH;
+    private static int wantedListHeight;
 
     private final int screenWidth;
     private final int screenHeight;
@@ -75,14 +85,21 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private double pressY;
     private int grabX;
     private int grabY;
+    /** The size while open. */
+    private int openWidth;
+    private int listHeight;
+    /** The edges under the mouse, or being dragged, and the size when the drag started. */
+    private Edges edges = Edges.NONE;
+    private boolean resizing;
+    private int grabWidth;
+    private int grabHeight;
 
     ConfigWindow(Minecraft minecraft, int screenWidth, int screenHeight, boolean open) {
         this.screenWidth = screenWidth;
         this.screenHeight = screenHeight;
         this.open = open;
         this.bar = new Bar();
-        int height = Mth.clamp(Math.round(screenHeight * LIST_HEIGHT_SHARE), MIN_LIST_HEIGHT, Math.max(MIN_LIST_HEIGHT, screenHeight - BAR_HEIGHT - 2));
-        this.list = new Options(minecraft, height);
+        this.list = new Options(minecraft);
         place();
     }
 
@@ -95,17 +112,21 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     }
 
     HudPosition.Bounds bounds() {
-        return new HudPosition.Bounds(this.x, this.y, this.x + width(), this.y + BAR_HEIGHT + (this.open ? this.list.getHeight() + 1 : 0));
+        return new HudPosition.Bounds(this.x, this.y, this.x + width(), this.y + BAR_HEIGHT + (this.open ? this.listHeight + 1 : 0));
     }
 
     private int width() {
         int closed = BAR_PADDING + ICON_WIDTH + ICON_TEXT_GAP + Minecraft.getInstance().font.width(this.title)
                 + ICON_TEXT_GAP + ARROW_WIDTH + BAR_PADDING;
-        return this.open ? Math.max(OPEN_WIDTH, closed) : closed;
+        return this.open ? Math.max(this.openWidth, closed) : closed;
     }
 
     /** Puts the window where it's wanted, or as near as keeps all of it on screen. */
     private void place() {
+        this.openWidth = Mth.clamp(wantedWidth, OPEN_WIDTH, Math.max(OPEN_WIDTH, this.screenWidth));
+        int usualHeight = Math.max(USUAL_LEAST_LIST_HEIGHT, Math.round(this.screenHeight * LIST_HEIGHT_SHARE));
+        this.listHeight = Mth.clamp(wantedListHeight > 0 ? wantedListHeight : usualHeight, MIN_LIST_HEIGHT,
+                Math.max(MIN_LIST_HEIGHT, this.screenHeight - BAR_HEIGHT - 2));
         this.x = 0;
         this.y = 0;
         HudPosition.Bounds size = bounds();
@@ -113,7 +134,41 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         this.y = Mth.clamp(wantedY, 0, Math.max(0, this.screenHeight - size.height()));
         this.bar.setPosition(this.x, this.y);
         this.bar.setWidth(size.width());
-        this.list.place(this.x, this.y + BAR_HEIGHT);
+        this.list.place(this.x, this.y + BAR_HEIGHT, size.width(), this.listHeight);
+    }
+
+    /** Where the mouse is, for the edges to react to it; anywhere off screen for not at all. */
+    void point(double mouseX, double mouseY) {
+        if (!this.resizing) {
+            this.edges = edgesAt(mouseX, mouseY);
+        }
+    }
+
+    /** Whether the mouse is on an edge that changes the width, or dragging one. */
+    boolean resizesWidth() {
+        return this.edges.right();
+    }
+
+    /** The same for the height. */
+    boolean resizesHeight() {
+        return this.edges.bottom();
+    }
+
+    private Edges edgesAt(double mouseX, double mouseY) {
+        HudPosition.Bounds box = bounds();
+        if (!this.open || !reach().contains(mouseX, mouseY) || mouseY < box.top() + BAR_HEIGHT) {
+            return Edges.NONE;
+        }
+        boolean right = mouseX >= box.right() - EDGE_INSIDE;
+        boolean bottom = mouseY >= box.bottom() - EDGE_INSIDE;
+        return new Edges(right || bottom && mouseX >= box.right() - CORNER, bottom || right && mouseY >= box.bottom() - CORNER);
+    }
+
+    /** The window, and while it's open the space around its edges they can be grabbed from. */
+    private HudPosition.Bounds reach() {
+        HudPosition.Bounds box = bounds();
+        int outside = this.open ? EDGE_OUTSIDE : 0;
+        return new HudPosition.Bounds(box.left(), box.top(), box.right() + outside, box.bottom() + outside);
     }
 
     private void toggle() {
@@ -135,12 +190,18 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         }
         this.bar.render(graphics, mouseX, mouseY, partialTick);
         graphics.renderOutline(box.left(), box.top(), box.width(), box.height(), OUTLINE_COLOR);
+        if (this.edges.right()) {
+            graphics.fill(box.right() - 1, box.top() + BAR_HEIGHT, box.right(), box.bottom(), EDGE_HOVER_COLOR);
+        }
+        if (this.edges.bottom()) {
+            graphics.fill(box.left(), box.bottom() - 1, box.right(), box.bottom(), EDGE_HOVER_COLOR);
+        }
         graphics.pose().popPose();
     }
 
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
-        return bounds().contains(mouseX, mouseY);
+        return this.resizing || reach().contains(mouseX, mouseY);
     }
 
     @Override
@@ -159,12 +220,37 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
             }
             return true;
         }
+        Edges grabbed = edgesAt(mouseX, mouseY);
+        if (button == 0 && !grabbed.equals(Edges.NONE)) {
+            this.resizing = true;
+            this.edges = grabbed;
+            this.pressX = mouseX;
+            this.pressY = mouseY;
+            this.grabWidth = width();
+            this.grabHeight = this.listHeight;
+            // The other corner stays where it's shown.
+            wantedX = this.x;
+            wantedY = this.y;
+            return true;
+        }
         super.mouseClicked(mouseX, mouseY, button);
         return true;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.resizing) {
+            // Only as far as the screen's edges, so the window isn't pushed the other way.
+            if (this.edges.right()) {
+                wantedWidth = Mth.clamp(this.grabWidth + (int) Math.round(mouseX - this.pressX), OPEN_WIDTH, Math.max(OPEN_WIDTH, this.screenWidth - this.x));
+            }
+            if (this.edges.bottom()) {
+                wantedListHeight = Mth.clamp(this.grabHeight + (int) Math.round(mouseY - this.pressY), MIN_LIST_HEIGHT,
+                        Math.max(MIN_LIST_HEIGHT, this.screenHeight - this.y - BAR_HEIGHT - 1));
+            }
+            place();
+            return true;
+        }
         if (!this.pressed) {
             return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
@@ -182,8 +268,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         return true;
     }
 
-    /** The mouse was let go, anywhere: ends a drag of the bar, or opens or closes the window if it was only clicked. */
+    /** The mouse was let go, anywhere: ends a drag of the bar or an edge, or opens or closes the window if the bar was only clicked. */
     void release() {
+        this.resizing = false;
         boolean clicked = this.pressed && !this.dragged;
         this.pressed = false;
         if (clicked) {
@@ -208,6 +295,11 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         } else {
             this.bar.updateNarration(output);
         }
+    }
+
+    /** The edges that resize the window. */
+    private record Edges(boolean right, boolean bottom) {
+        static final Edges NONE = new Edges(false, false);
     }
 
     /** The bar. The mouse is handled by the window, which tells a click from a drag; the keyboard presses it like any button. */
@@ -249,13 +341,14 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
     /** The options, on the window's own background. */
     private static class Options extends ConfigOptions.OptionList {
-        Options(Minecraft minecraft, int height) {
-            super(minecraft, OPEN_WIDTH, height, 0);
+        Options(Minecraft minecraft) {
+            super(minecraft, OPEN_WIDTH, MIN_LIST_HEIGHT, 0);
         }
 
-        void place(int x, int y) {
-            setX(x);
-            setY(y);
+        void place(int x, int y, int width, int height) {
+            setSize(width, height);
+            setPosition(x, y);
+            clampScrollAmount();
         }
 
         @Override
@@ -268,7 +361,7 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
         @Override
         public int getRowWidth() {
-            return ROW_WIDTH;
+            return this.width - LIST_PADDING * 2;
         }
 
         @Override
@@ -278,7 +371,7 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
         @Override
         protected int getScrollbarPosition() {
-            return getX() + LIST_PADDING + ROW_WIDTH + SCROLLBAR_GAP;
+            return getX() + this.width - LIST_PADDING + SCROLLBAR_GAP;
         }
     }
 }

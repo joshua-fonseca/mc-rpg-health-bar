@@ -88,8 +88,6 @@ public class RpgConfigScreen extends Screen {
     /** Top right: Simple or Advanced, with "Edit mode:" to its left. */
     @Nullable
     private CycleButton<EditMode> editModeButton;
-    /** The row width the open notes were wrapped to. */
-    private int notesRowWidth;
 
     public RpgConfigScreen(Screen parent) {
         super(Component.translatable("rpghealthbar.config.title"));
@@ -104,7 +102,6 @@ public class RpgConfigScreen extends Screen {
         this.layout.addTitleHeader(this.title, this.font);
         this.list = this.layout.addToContents(new WideList(this.minecraft, this.width, this.layout));
         this.options.addTo(this.list, !this.buttonsUnderPreview);
-        this.notesRowWidth = this.list.getRowWidth();
         LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(8));
         footer.addChild(Button.builder(Component.translatable("rpghealthbar.config.back"), button -> onClose()).width(FOOTER_BUTTON_WIDTH).build());
         footer.addChild(Button.builder(Component.translatable("rpghealthbar.config.save"), button -> save()).width(FOOTER_BUTTON_WIDTH).build());
@@ -154,7 +151,6 @@ public class RpgConfigScreen extends Screen {
             this.list.setFocused(null);
         }
         this.list.refill(() -> this.options.addTo(this.list, !this.buttonsUnderPreview));
-        this.notesRowWidth = this.list.getRowWidth();
     }
 
     @Override
@@ -207,9 +203,8 @@ public class RpgConfigScreen extends Screen {
         this.hudEditorButton.visible = buttonsUnderPreview;
         boolean buttonsMoved = buttonsUnderPreview != this.buttonsUnderPreview;
         this.buttonsUnderPreview = buttonsUnderPreview;
-        // The notes are wrapped to the row width, which changes with the preview, and the list has
-        // the two buttons when they aren't under it.
-        if (buttonsMoved || this.options.notesOpen() && this.list.getRowWidth() != this.notesRowWidth) {
+        // The list has the two buttons when they aren't under the preview.
+        if (buttonsMoved) {
             refillOptions();
         }
     }
@@ -239,7 +234,7 @@ public class RpgConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (this.options.outdated()) {
+        if (this.list != null && this.options.outdated(this.list)) {
             refresh();
         }
         boolean side = this.sideWidth > 0;

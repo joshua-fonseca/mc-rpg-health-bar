@@ -129,7 +129,7 @@ public class ConfigEditorScreen extends HudEditScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (this.options.outdated()) {
+        if (this.options.outdated(this.window.list())) {
             this.window.list().refill(() -> this.options.addTo(this.window.list(), false));
             placeControls();
         }
@@ -140,6 +140,8 @@ public class ConfigEditorScreen extends HudEditScreen {
             this.shownDefaults = defaults();
         }
         boolean overWindow = this.window.isMouseOver(mouseX, mouseY);
+        boolean busy = isDraggingPieces() || this.draggingName;
+        this.window.point(busy ? -1 : mouseX, busy ? -1 : mouseY);
         // What's under the window doesn't react to the mouse, but a box being dragged goes on under it.
         boolean hidden = overWindow && !isDraggingPieces();
         super.render(graphics, hidden ? -1 : mouseX, hidden ? -1 : mouseY, partialTick);
@@ -156,6 +158,12 @@ public class ConfigEditorScreen extends HudEditScreen {
             graphics.drawString(this.font, name, box.left() + NAME_MARGIN, box.top() + NAME_MARGIN, 0xFFFFFF);
         }
         this.window.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    /** Also over the window's edges. */
+    @Override
+    void showResizeCursor(boolean width, boolean height) {
+        super.showResizeCursor(width || this.window.resizesWidth(), height || this.window.resizesHeight());
     }
 
     /** While the window's options are being used, the arrow keys go through those. */
