@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.events.AbstractContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -97,11 +98,13 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private Edges edges = Edges.NONE;
     private boolean resizing;
     private int grabWidth;
+    private int grabHeight;
+    /** The mouse button went down on the window and still is, which keeps the mouse with it, also outside. */
+    private boolean held;
     /** Under the mouse, unless that's busy with the HUD. */
     private boolean pointed;
     private long lastUsed = Util.getMillis();
     private float opacity = 1.0F;
-    private int grabHeight;
 
     ConfigWindow(Minecraft minecraft, int screenWidth, int screenHeight, boolean open) {
         this.screenWidth = screenWidth;
@@ -166,19 +169,14 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
     private Edges edgesAt(double mouseX, double mouseY) {
         HudPosition.Bounds box = bounds();
-        if (!this.open || !reach().contains(mouseX, mouseY) || mouseY < box.top() + BAR_HEIGHT) {
+        // The space around the edges they can be grabbed from, but not beside the bar.
+        HudPosition.Bounds reach = new HudPosition.Bounds(box.left(), box.top() + BAR_HEIGHT, box.right() + EDGE_OUTSIDE, box.bottom() + EDGE_OUTSIDE);
+        if (!this.open || !reach.contains(mouseX, mouseY)) {
             return Edges.NONE;
         }
         boolean right = mouseX >= box.right() - EDGE_INSIDE;
         boolean bottom = mouseY >= box.bottom() - EDGE_INSIDE;
         return new Edges(right || bottom && mouseX >= box.right() - CORNER, bottom || right && mouseY >= box.bottom() - CORNER);
-    }
-
-    /** The window, and while it's open the space around its edges they can be grabbed from. */
-    private HudPosition.Bounds reach() {
-        HudPosition.Bounds box = bounds();
-        int outside = this.open ? EDGE_OUTSIDE : 0;
-        return new HudPosition.Bounds(box.left(), box.top(), box.right() + outside, box.bottom() + outside);
     }
 
     private void toggle() {
@@ -188,11 +186,21 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
+    /**
+     * Whether the keyboard is on something in the window. The screen's focus being here isn't enough,
+     * as moving or resizing the window gives it that too, and neither is having something focused,
+     * as that's remembered after the focus has left.
+     */
+    boolean usesKeyboard() {
+        Screen screen = Minecraft.getInstance().screen;
+        return isFocused() && screen != null && screen.getFocused() == this;
+    }
+
     /** Solid while it's used, by the mouse or the keyboard, and closed, when it hides little. */
     private void updateOpacity() {
         long now = Util.getMillis();
-        boolean keyboard = isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
-        if (!this.open || this.pointed || this.pressed || keyboard) {
+        boolean keyboard = usesKeyboard() && Minecraft.getInstance().getLastInputType().isKeyboard();
+        if (!this.open || this.pointed || keyboard) {
             this.lastUsed = now;
         }
         float fade = Mth.clamp((now - this.lastUsed - FADE_DELAY) / (float) FADE_TIME, 0.0F, 1.0F);
@@ -226,15 +234,19 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         graphics.pose().popPose();
     }
 
+    /** With the space around its edges they can be grabbed from. */
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
-        return this.resizing || reach().contains(mouseX, mouseY);
+        return this.held || bounds().contains(mouseX, mouseY) || !edgesAt(mouseX, mouseY).equals(Edges.NONE);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!isMouseOver(mouseX, mouseY)) {
             return false;
+        }
+        if (button == 0) {
+            this.held = true;
         }
         if (mouseY < this.y + BAR_HEIGHT) {
             if (button == 0) {
@@ -297,6 +309,7 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
 
     /** The mouse was let go, anywhere: ends a drag of the bar or an edge, or opens or closes the window if the bar was only clicked. */
     void release() {
+        this.held = false;
         this.resizing = false;
         boolean clicked = this.pressed && !this.dragged;
         this.pressed = false;
