@@ -494,6 +494,23 @@ final class ConfigOptions {
             return super.addEntry(row);
         }
 
+        /** Adds every row again with fresh values, and keeps the focus on the same option and the scroll position. */
+        void refill(Runnable addRows) {
+            double scroll = getScrollAmount();
+            Row focused = getFocused();
+            int row = children().indexOf(focused);
+            int widget = row < 0 ? -1 : focused.children().indexOf(focused.getFocused());
+            setFocused(null);
+            clear();
+            addRows.run();
+            if (widget >= 0 && row < children().size() && widget < children().get(row).children().size()) {
+                Row fresh = children().get(row);
+                fresh.setFocused(fresh.children().get(widget));
+                setFocused(fresh);
+            }
+            setScrollAmount(scroll);
+        }
+
         /** Removes every row, so they can be added again with fresh values. */
         void clear() {
             clearEntries();

@@ -11,7 +11,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
+import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -43,6 +46,8 @@ public class ConfigEditorScreen extends HudEditScreen {
     private Defaults shownDefaults;
     /** {@link ClientConfig#repairs} as of the options last being shown. */
     private int shownRepairs;
+    /** An option changed which others there are, or their values. */
+    private boolean refreshNeeded;
 
     /** The shown pieces at their default spots. */
     private record Defaults(Map<HudPiece, HudPosition.Bounds> pieces, HudPosition.Offset air) {
@@ -51,7 +56,7 @@ public class ConfigEditorScreen extends HudEditScreen {
     public ConfigEditorScreen(Screen parent) {
         super(parent);
         this.parent = parent;
-        this.options = new ConfigOptions(this, true, this::refresh, () -> leave(this::openLegacyType), this::confirmReset);
+        this.options = new ConfigOptions(this, true, () -> this.refreshNeeded = true, () -> leave(this::openLegacyType), this::confirmReset);
     }
 
     @Override
@@ -84,13 +89,11 @@ public class ConfigEditorScreen extends HudEditScreen {
         }
     }
 
-    /** Fills the window's rows again, keeping the scroll position. */
+    /** Fills the window's rows again. */
     private void refresh() {
         this.shownRepairs = ClientConfig.repairs();
-        double scroll = this.window.list().getScrollAmount();
-        this.window.list().clear();
-        this.options.addTo(this.window.list(), false);
-        this.window.list().setScrollAmount(scroll);
+        this.refreshNeeded = false;
+        this.window.list().refill(() -> this.options.addTo(this.window.list(), false));
         placeControls();
     }
 
@@ -147,6 +150,10 @@ public class ConfigEditorScreen extends HudEditScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Not while an option is still handling its click, which then focuses its row.
+        if (this.refreshNeeded) {
+            refresh();
+        }
         // Checked here rather than on each click, as an option can also change after it's been set.
         Defaults defaults = defaults();
         if (!defaults.equals(this.shownDefaults)) {
@@ -176,6 +183,26 @@ public class ConfigEditorScreen extends HudEditScreen {
     @Override
     boolean arrowsNudge() {
         return !(this.window.isOpen() && getFocused() == this.window);
+    }
+
+    /** The arrow keys don't leave the window, as out there they move the HUD. */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        ScreenDirection direction = switch (keyCode) {
+            case GLFW.GLFW_KEY_UP -> ScreenDirection.UP;
+            case GLFW.GLFW_KEY_DOWN -> ScreenDirection.DOWN;
+            case GLFW.GLFW_KEY_LEFT -> ScreenDirection.LEFT;
+            case GLFW.GLFW_KEY_RIGHT -> ScreenDirection.RIGHT;
+            default -> null;
+        };
+        if (direction == null || arrowsNudge()) {
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        ComponentPath next = this.window.nextFocusPath(new FocusNavigationEvent.ArrowNavigation(direction));
+        if (next != null) {
+            changeFocus(ComponentPath.path(this, next));
+        }
+        return true;
     }
 
     /** Unlike the plain HUD Editor, as the options are read here too. */
