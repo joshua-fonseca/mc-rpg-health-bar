@@ -493,6 +493,15 @@ final class ConfigOptions {
         return ManaSource.colorNames(text);
     }
 
+    /** The color at that share of its opacity. Text colors may leave their opacity out, for solid. */
+    static int faded(int color, float opacity) {
+        if (opacity >= 1.0F) {
+            return color;
+        }
+        int alpha = color >>> 24 == 0 ? 0xFF : color >>> 24;
+        return Math.round(alpha * opacity) << 24 | color & 0xFFFFFF;
+    }
+
     /** A list of the options; each screen draws its background and places it. */
     static class OptionList extends ContainerObjectSelectionList<Row> {
         OptionList(Minecraft minecraft, int width, int height, int y) {
@@ -559,6 +568,11 @@ final class ConfigOptions {
             return null;
         }
 
+        /** How solid the options are drawn, from 0 to 1. */
+        void setOpacity(float opacity) {
+            children().forEach(row -> row.setOpacity(opacity));
+        }
+
         /** Gives every widget its description as a tooltip, or takes the tooltips away. */
         void showTooltips(boolean shown) {
             for (Row row : children()) {
@@ -574,6 +588,21 @@ final class ConfigOptions {
      * widget in them when an arrow key is pressed, and it may have none, which List.of throws for.
      */
     abstract static class Row extends ContainerObjectSelectionList.Entry<Row> {
+        private float opacity = 1.0F;
+
+        void setOpacity(float opacity) {
+            this.opacity = opacity;
+            for (GuiEventListener child : children()) {
+                if (child instanceof AbstractWidget widget) {
+                    widget.setAlpha(opacity);
+                }
+            }
+        }
+
+        /** What to draw the row's own text and lines in; the widgets see to theirs. */
+        int faded(int color) {
+            return ConfigOptions.faded(color, this.opacity);
+        }
     }
 
     /** A section's name and an optional note beside it, centered, with a divider under them. */
@@ -596,11 +625,11 @@ final class ConfigOptions {
             Font font = Minecraft.getInstance().font;
             int textWidth = font.width(this.name) + (this.note != null ? NOTE_GAP + font.width(this.note) : 0);
             int x = left + (width - textWidth) / 2;
-            graphics.drawString(font, this.name, x, textTop, HEADER_COLOR);
+            graphics.drawString(font, this.name, x, textTop, faded(HEADER_COLOR));
             if (this.note != null) {
-                graphics.drawString(font, this.note, x + font.width(this.name) + NOTE_GAP, textTop, this.noteColor);
+                graphics.drawString(font, this.note, x + font.width(this.name) + NOTE_GAP, textTop, faded(this.noteColor));
             }
-            graphics.fill(left, textTop + 11, left + width, textTop + 12, DIVIDER_COLOR);
+            graphics.fill(left, textTop + 11, left + width, textTop + 12, faded(DIVIDER_COLOR));
         }
 
         @Override
@@ -642,7 +671,7 @@ final class ConfigOptions {
             this.button.render(graphics, mouseX, mouseY, partialTick);
             this.labelLeft = left + NOTE_INDENT;
             this.labelTop = top;
-            graphics.drawString(Minecraft.getInstance().font, this.label, this.labelLeft, top + (BUTTON_HEIGHT - 8) / 2, LABEL_COLOR);
+            graphics.drawString(Minecraft.getInstance().font, this.label, this.labelLeft, top + (BUTTON_HEIGHT - 8) / 2, faded(LABEL_COLOR));
         }
 
         @Override
@@ -696,7 +725,7 @@ final class ConfigOptions {
             int rowTop = this.row * ROW_HEIGHT;
             for (NoteLine line : this.lines) {
                 if (line.y() >= rowTop && line.y() < rowTop + ROW_HEIGHT) {
-                    graphics.drawString(font, line.text(), left + NOTE_INDENT, top - rowTop + line.y(), line.color());
+                    graphics.drawString(font, line.text(), left + NOTE_INDENT, top - rowTop + line.y(), faded(line.color()));
                 }
             }
         }
@@ -757,7 +786,7 @@ final class ConfigOptions {
         public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX, int mouseY,
                            boolean hovering, float partialTick) {
             if (this.label != null) {
-                graphics.drawString(Minecraft.getInstance().font, this.label, left, top + (BUTTON_HEIGHT - 8) / 2, LABEL_COLOR);
+                graphics.drawString(Minecraft.getInstance().font, this.label, left, top + (BUTTON_HEIGHT - 8) / 2, faded(LABEL_COLOR));
                 AbstractWidget button = this.widgets.get(0);
                 button.setPosition(left + width - button.getWidth(), top);
             } else if (this.widgets.size() == 1) {
