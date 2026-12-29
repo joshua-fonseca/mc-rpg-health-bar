@@ -2,7 +2,6 @@ package com.joshuafonseca.rpghealthbar.client.screen;
 
 import com.joshuafonseca.rpghealthbar.config.ClientConfig;
 import com.joshuafonseca.rpghealthbar.config.ConfigType;
-import com.joshuafonseca.rpghealthbar.config.EditMode;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
@@ -11,7 +10,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
@@ -55,9 +53,6 @@ public class RpgConfigScreen extends Screen {
     private static final int FOOTER_HEIGHT = 32;
     /** Gap between the title and the preview button beside it. */
     private static final int TITLE_GAP = 8;
-    /** The Edit Mode button: room either side of its text, and from the screen's right edge. */
-    private static final int EDIT_MODE_PADDING = 8;
-    private static final int EDIT_MODE_MARGIN = 8;
     private final Screen parent;
     private final ConfigOptions options;
     @Nullable
@@ -80,12 +75,8 @@ public class RpgConfigScreen extends Screen {
     private Button itemNameButton;
     @Nullable
     private Button hudEditorButton;
-    /** Top right: Simple or Advanced, with "Edit mode:" to its left. */
-    @Nullable
-    private CycleButton<EditMode> editModeButton;
     @Nullable
     private PreviewButton previewButton;
-    private final Tooltip editModeTooltip = ConfigOptions.tooltip("editMode", "simple", "advanced");
 
     public RpgConfigScreen(Screen parent) {
         super(Component.translatable("rpghealthbar.config.title"));
@@ -148,17 +139,6 @@ public class RpgConfigScreen extends Screen {
         }));
         this.previewButton.setPosition(this.width / 2 + this.font.width(this.title) / 2 + TITLE_GAP, (HEADER_HEIGHT - BUTTON_HEIGHT) / 2);
         this.list.setScrollAmount(scroll);
-        int editModeWidth = EDIT_MODE_PADDING * 2 + Math.max(this.font.width(EditMode.SIMPLE.displayName()), this.font.width(EditMode.ADVANCED.displayName()));
-        this.editModeButton = addRenderableWidget(CycleButton.builder(EditMode::displayName)
-                .withValues(EditMode.values())
-                .withInitialValue(ClientConfig.EDIT_MODE.get())
-                .displayOnlyValue()
-                .create(this.width - EDIT_MODE_MARGIN - editModeWidth, (HEADER_HEIGHT - BUTTON_HEIGHT) / 2, editModeWidth, BUTTON_HEIGHT,
-                        Component.translatable("rpghealthbar.config.editMode"), (button, value) -> {
-                            // The width rows change between presets and Edit in HUD Editor buttons.
-                            ClientConfig.set(ClientConfig.EDIT_MODE, value);
-                            rebuildWidgets();
-                        }));
         if (this.itemNameButton != null && this.hudEditorButton != null) {
             addRenderableWidget(this.itemNameButton);
             addRenderableWidget(this.hudEditorButton);
@@ -209,9 +189,6 @@ public class RpgConfigScreen extends Screen {
         if (this.list != null) {
             this.list.showTooltips(!side);
         }
-        if (this.editModeButton != null) {
-            this.editModeButton.setTooltip(side ? null : this.editModeTooltip);
-        }
         if (this.previewButton != null) {
             this.previewButton.setTooltip(side ? null : this.previewButton.tooltip);
         }
@@ -229,14 +206,6 @@ public class RpgConfigScreen extends Screen {
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         graphics.fillGradient(RenderType.guiOverlay(), 0, top, this.width, top + EDGE_SHADOW, 0xFF000000, 0, 0);
         graphics.fillGradient(RenderType.guiOverlay(), 0, bottom - EDGE_SHADOW, this.width, bottom, 0, 0xFF000000, 0);
-        if (this.editModeButton != null && this.previewButton != null) {
-            // Left out on a narrow window, where it would run into the title.
-            Component label = Component.translatable("rpghealthbar.config.editMode").append(":");
-            int labelX = this.editModeButton.getX() - TITLE_GAP / 2 - this.font.width(label);
-            if (labelX >= this.previewButton.getX() + this.previewButton.getWidth() + TITLE_GAP) {
-                graphics.drawString(this.font, label, labelX, this.editModeButton.getY() + (BUTTON_HEIGHT - 8) / 2, ConfigOptions.LABEL_COLOR);
-            }
-        }
         if (this.previewHeight > 0) {
             ConfigPreview.draw(graphics, this.font, this.previewX, this.previewY, this.sideWidth,
                     this.previewHeight - PREVIEW_MARGIN);
@@ -283,9 +252,6 @@ public class RpgConfigScreen extends Screen {
     private Component buttonDescription(int mouseX, int mouseY) {
         if (isPointedAt(this.previewButton, mouseX, mouseY)) {
             return Component.translatable("rpghealthbar.config.preview.tooltip." + (ClientConfig.SHOW_PREVIEW.get() ? "on" : "off"));
-        }
-        if (isPointedAt(this.editModeButton, mouseX, mouseY)) {
-            return ConfigOptions.description("editMode", "simple", "advanced");
         }
         if (isPointedAt(this.itemNameButton, mouseX, mouseY)) {
             return ConfigOptions.description("itemName");
