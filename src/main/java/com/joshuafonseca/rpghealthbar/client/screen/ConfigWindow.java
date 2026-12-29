@@ -3,6 +3,7 @@ package com.joshuafonseca.rpghealthbar.client.screen;
 import com.google.common.collect.ImmutableList;
 import com.joshuafonseca.rpghealthbar.client.HudPosition;
 import java.util.List;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -60,6 +61,10 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private static final int OUTLINE_COLOR = 0xFF606060;
     private static final int EDGE_HOVER_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
+    /** Unused for this long, in milliseconds, the open window fades over the time after it, to show the HUD behind it. */
+    private static final int FADE_DELAY = 2000;
+    private static final int FADE_TIME = 500;
+    private static final float FADED_OPACITY = 0.5F;
     /** Over the samples and highlights of the HUD Editor, and under tooltips. */
     private static final int DEPTH = 200;
 
@@ -92,6 +97,10 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
     private Edges edges = Edges.NONE;
     private boolean resizing;
     private int grabWidth;
+    /** Under the mouse, unless that's busy with the HUD. */
+    private boolean pointed;
+    private long lastUsed = Util.getMillis();
+    private float opacity = 1.0F;
     private int grabHeight;
 
     ConfigWindow(Minecraft minecraft, int screenWidth, int screenHeight, boolean open) {
@@ -137,8 +146,9 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         this.list.place(this.x, this.y + BAR_HEIGHT, size.width(), this.listHeight);
     }
 
-    /** Where the mouse is, for the edges to react to it; anywhere off screen for not at all. */
+    /** Where the mouse is, for the window to react to it; anywhere off screen for not at all. */
     void point(double mouseX, double mouseY) {
+        this.pointed = isMouseOver(mouseX, mouseY);
         if (!this.resizing) {
             this.edges = edgesAt(mouseX, mouseY);
         }
@@ -178,18 +188,35 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
+    /** Solid while it's used, by the mouse or the keyboard, and closed, when it hides little. */
+    private void updateOpacity() {
+        long now = Util.getMillis();
+        boolean keyboard = isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
+        if (!this.open || this.pointed || this.pressed || keyboard) {
+            this.lastUsed = now;
+        }
+        float fade = Mth.clamp((now - this.lastUsed - FADE_DELAY) / (float) FADE_TIME, 0.0F, 1.0F);
+        this.opacity = Mth.lerp(fade, 1.0F, FADED_OPACITY);
+    }
+
+    private int faded(int color) {
+        return ConfigOptions.faded(color, this.opacity);
+    }
+
     void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        updateOpacity();
         HudPosition.Bounds box = bounds();
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, DEPTH);
         if (this.open) {
-            graphics.fill(box.left(), box.top() + BAR_HEIGHT, box.right(), box.bottom(), BODY_COLOR);
+            graphics.fill(box.left(), box.top() + BAR_HEIGHT, box.right(), box.bottom(), faded(BODY_COLOR));
             // Set every frame, as a clicked button drops its tooltip.
             this.list.showTooltips(true);
+            this.list.setOpacity(this.opacity);
             this.list.render(graphics, mouseX, mouseY, partialTick);
         }
         this.bar.render(graphics, mouseX, mouseY, partialTick);
-        graphics.renderOutline(box.left(), box.top(), box.width(), box.height(), OUTLINE_COLOR);
+        graphics.renderOutline(box.left(), box.top(), box.width(), box.height(), faded(OUTLINE_COLOR));
         if (this.edges.right()) {
             graphics.fill(box.right() - 1, box.top() + BAR_HEIGHT, box.right(), box.bottom(), EDGE_HOVER_COLOR);
         }
@@ -322,25 +349,27 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             // It stays focused after a click, which only counts with the keyboard, so hovering still shows.
             boolean lit = isHovered() || isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
-            graphics.fill(getX(), getY(), getX() + this.width, getY() + BAR_HEIGHT, lit ? BAR_HOVER_COLOR : BAR_COLOR);
+            graphics.fill(getX(), getY(), getX() + this.width, getY() + BAR_HEIGHT, faded(lit ? BAR_HOVER_COLOR : BAR_COLOR));
             int iconX = getX() + BAR_PADDING;
             int iconY = getY() + (BAR_HEIGHT - (ICON_LINES - 1) * ICON_LINE_GAP) / 2;
             for (int i = 0; i < ICON_LINES; i++) {
-                graphics.fill(iconX, iconY + i * ICON_LINE_GAP, iconX + ICON_WIDTH, iconY + i * ICON_LINE_GAP + 1, TEXT_COLOR);
+                graphics.fill(iconX, iconY + i * ICON_LINE_GAP, iconX + ICON_WIDTH, iconY + i * ICON_LINE_GAP + 1, faded(TEXT_COLOR));
             }
             Font font = Minecraft.getInstance().font;
-            graphics.drawString(font, ConfigWindow.this.title, iconX + ICON_WIDTH + ICON_TEXT_GAP, getY() + (BAR_HEIGHT - 8) / 2, TEXT_COLOR);
+            graphics.drawString(font, ConfigWindow.this.title, iconX + ICON_WIDTH + ICON_TEXT_GAP, getY() + (BAR_HEIGHT - 8) / 2, faded(TEXT_COLOR));
             int arrowX = getX() + this.width - BAR_PADDING - ARROW_WIDTH;
             int arrowY = getY() + (BAR_HEIGHT - ARROW_HEIGHT) / 2;
             for (int i = 0; i < ARROW_HEIGHT; i++) {
                 int inset = ConfigWindow.this.open ? ARROW_HEIGHT - 1 - i : i;
-                graphics.fill(arrowX + inset, arrowY + i, arrowX + ARROW_WIDTH - inset, arrowY + i + 1, TEXT_COLOR);
+                graphics.fill(arrowX + inset, arrowY + i, arrowX + ARROW_WIDTH - inset, arrowY + i + 1, faded(TEXT_COLOR));
             }
         }
     }
 
     /** The options, on the window's own background. */
     private static class Options extends ConfigOptions.OptionList {
+        private float opacity = 1.0F;
+
         Options(Minecraft minecraft) {
             super(minecraft, OPEN_WIDTH, MIN_LIST_HEIGHT, 0, MIN_LIST_HEIGHT);
             setRenderBackground(false);
@@ -354,6 +383,24 @@ final class ConfigWindow extends AbstractContainerEventHandler implements Narrat
             this.y0 = y;
             this.y1 = y + height;
             setScrollAmount(getScrollAmount());
+        }
+
+        @Override
+        void setOpacity(float opacity) {
+            super.setOpacity(opacity);
+            this.opacity = opacity;
+        }
+
+        /** The scrollbar comes right after the rows, and can only be faded from outside. */
+        @Override
+        protected void renderList(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            super.renderList(graphics, mouseX, mouseY, partialTick);
+            graphics.setColor(1.0F, 1.0F, 1.0F, this.opacity);
+        }
+
+        @Override
+        protected void renderDecorations(GuiGraphics graphics, int mouseX, int mouseY) {
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
         @Override
