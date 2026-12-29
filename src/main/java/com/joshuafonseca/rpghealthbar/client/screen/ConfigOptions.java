@@ -245,12 +245,11 @@ final class ConfigOptions {
         // Saved only once the other screen opens, which may ask about unsaved changes first.
         list.addEntry(option("configType", ConfigType.values(), this.inEditor ? ConfigType.NEW : ConfigType.LEGACY, ConfigType::displayName,
                 type -> this.switchType.run(), "new", "legacy"));
-        if (this.inEditor) {
-            list.addEntry(option("editMode", EditMode.values(), ClientConfig.read(ClientConfig.EDIT_MODE), EditMode::displayName, mode -> {
-                ClientConfig.set(ClientConfig.EDIT_MODE, mode);
-                this.rowsChanged = true;
-            }, "simple", "advanced"));
-        }
+        // The width rows change with it.
+        list.addEntry(option("editMode", EditMode.values(), ClientConfig.read(ClientConfig.EDIT_MODE), EditMode::displayName, mode -> {
+            ClientConfig.set(ClientConfig.EDIT_MODE, mode);
+            this.rowsChanged = true;
+        }, "simple", "advanced"));
 
         list.addEntry(new Header(Component.translatable("rpghealthbar.config.section.armorHunger"),
                 survivalDetected(), NOTE_COLOR));
