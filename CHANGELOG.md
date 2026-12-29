@@ -2,23 +2,21 @@
 
 ## 3.0.0 (2026-12-28)
 
-- **New config screen:** Config now opens the HUD Editor right away, with every option in a window over it, so you can change options and move the HUD in one place.
-  - Click **RPG Health Bar Config** at the top left to open or close the window, and drag it to move it. Drag its right or bottom edge, or the corner, to resize it.
-  - After a few seconds without the mouse on it, the open window turns see-through, so you can see the HUD behind it.
-  - Drag the held item's name up or down to set its height.
-  - **Save** keeps everything, and **Cancel** puts it all back. Esc asks whether to save if you changed anything.
+- **revamped config screen**
+
   - Prefer the old screen? Set the new **Config type** option to **Legacy**.
-- **Select several pieces at once** in the HUD Editor: set **Move** to **Multi-select** (it was **Moving: One**), then click and drag a box over the pieces. Drag any of them, or use the arrow keys, to move them together.
+- **Select several pieces at once** in the HUD Editor: set **Move** to **Multi-select** (it was **Moving: One**), then click and drag a box over the pieces.
+
   - Dragging a single piece still moves just that one. Clicking an empty spot deselects.
 - The **armor**, **hunger** and **thirst** bars can now be resized in **Advanced** edit mode, like the other bars: drag either end in the HUD Editor.
-  - Simple mode keeps their usual width.
 - In the Legacy config screen:
-  - The **preview** now shows the HUD where you've put it, instead of at its default spot: a dim rectangle stands for your screen, in the same shape, with the HUD in it. It also shows where the held item's name goes.
+
+  - The **preview** now shows the HUD where you've put it, instead of at its default spot, and shows the item name there too.
   - The **Item Name...** and **HUD Editor...** buttons are now right under the preview. With the preview off, or in a window too small for them there, they're still at the end of the options.
-  - **Mod state** and **Edit mode** are now rows like the other options, at the top of the list.
 - In **Mount View**, the horse's jump bar now has a tooltip saying that it shares its spot and width with the XP bar.
 - Clearer descriptions for several options, like **Air Bubbles/Mount HP** and **Edit mode**. **Reset to Defaults** now warns that it saves right away.
 - Bug fixes:
+
   - Fixed: the game crashed when joining a world if the computer was set to a language that writes numbers with its own digits, like Arabic, Persian, Bengali, Burmese, Nepali or Marathi.
   - Fixed: on a short screen, an option's description could be cut off at the top.
   - Fixed: the game crashed when pressing an arrow key after clicking the words "Compatibility notes" in the config screen.
@@ -91,7 +89,7 @@
   - With Iron's Spells too, Confluence's bar sits below Iron's. In the HUD Editor each mana bar can be moved on its own. On 1.21.1, if the server has Confluence's convertIronsSpellMana on, Iron's spells use Confluence's mana, so only Confluence's bar shows, with the spell cost preview on it.
   - Confluence's own mana display is hidden, except in soul mode, where it shows soul. Its own health display is hidden too, and its armor and hunger displays are hidden unless Armor or Hunger is on Default.
   - Confluence's bar has its own **Confluence Mana Text** and **Confluence Mana Bar Width** options, listed only with Confluence; Iron's are now **Iron's Mana Text** and **Iron's Mana Bar Width**.
-- New **Compatibility notes** which flags if a mod is at a version that's too old, or one that couldn't be read, or say that all is well. 
+- New **Compatibility notes** which flags if a mod is at a version that's too old, or one that couldn't be read, or say that all is well.
 - New **Reset to Defaults** button beside Save Settings.
 - Absorption above your max health now is displayed as multiple bars similar to fighting games. Before, anything over max health ran off the end of the bar.
 - Other small QoL things, either to match vanilla behavior, or make things visually/flow better.
