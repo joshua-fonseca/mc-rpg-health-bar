@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.0 (2026-12-28)
+## 3.0.0 (2026-12-28)
 
 - **New config screen:** Config now opens the HUD Editor right away, with every option in a window over it, so you can change options and move the HUD in one place.
   - Click **RPG Health Bar Config** at the top left to open or close the window, and drag it to move it.
