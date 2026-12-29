@@ -28,10 +28,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.joml.Vector2i;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -66,6 +68,8 @@ public class HudEditScreen extends Screen {
     private static final int GRABBED_HIGHLIGHT = 0x30FFFFFF;
     /** What the cursor would grab is lightened more faintly. */
     private static final int HOVER_HIGHLIGHT = 0x18FFFFFF;
+    /** Between the jump bar's tooltip and the mouse, or the screen's edges. */
+    private static final int TOOLTIP_GAP = 12;
     /** The box dragged over pieces to pick them. */
     private static final int BOX_FILL = 0x20FFFFFF;
     private static final int BOX_OUTLINE = 0xC0FFFFFF;
@@ -514,6 +518,7 @@ public class HudEditScreen extends Screen {
             highlightUnselected(graphics, frame, resizing.piece(), GRABBED_HIGHLIGHT);
         } else if (hoveredEdge != null) {
             highlightUnselected(graphics, frame, hoveredEdge.piece(), HOVER_HIGHLIGHT);
+            explainJumpBar(hoveredEdge.piece());
         } else if (mode == Mode.ALL) {
             if (dragging) {
                 highlight(graphics, frame, all, GRABBED_HIGHLIGHT);
@@ -528,12 +533,30 @@ public class HudEditScreen extends Screen {
             HudPiece hovered = pieceAt(mouseX, mouseY);
             if (hovered != null) {
                 highlightUnselected(graphics, frame, hovered, HOVER_HIGHLIGHT);
+                if (getChildAt(mouseX, mouseY).isEmpty()) {
+                    explainJumpBar(hovered);
+                }
             }
         }
 
         drawHint(graphics, mode == Mode.ALL ? "" : ".multi", 1);
         if (BarWidths.advanced()) {
             drawHint(graphics, ".resize", 2);
+        }
+    }
+
+    /**
+     * A tooltip for the jump bar, about to be moved or resized on its own, as the XP bar isn't there
+     * to be seen going with it. It's above the mouse, or under it without room, to leave the bar in sight.
+     */
+    private void explainJumpBar(HudPiece piece) {
+        if (piece == HudPiece.XP && (mountView || XpBarRenderer.jumpBarShown(this.minecraft))) {
+            setTooltipForNextRenderPass(Tooltip.splitTooltip(this.minecraft, Component.translatable("rpghealthbar.edit.hint.jumpBar")),
+                    (screenWidth, screenHeight, mouseX, mouseY, width, height) -> {
+                        int above = mouseY - height - TOOLTIP_GAP;
+                        return new Vector2i(Mth.clamp(mouseX - width / 2, TOOLTIP_GAP, Math.max(TOOLTIP_GAP, screenWidth - width - TOOLTIP_GAP)),
+                                above >= TOOLTIP_GAP ? above : mouseY + TOOLTIP_GAP);
+                    }, true);
         }
     }
 
