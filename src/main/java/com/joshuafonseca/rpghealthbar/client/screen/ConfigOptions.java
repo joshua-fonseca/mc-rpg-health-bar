@@ -60,6 +60,8 @@ final class ConfigOptions {
     static final int LABEL_COLOR = 0xFFFFFF;
     /** Options are "Name: ... [value]": the name as text on the left, a button with the value on the right. */
     private static final int VALUE_WIDTH = 110;
+    /** Shorter in the window, which doesn't have the longest one, "Edit in HUD Editor". */
+    private static final int WINDOW_VALUE_WIDTH = 80;
     private static final int RESET_WIDTH = 120;
     private static final int HEADER_COLOR = 0xFFFFFF;
     /** Dark yellow, for a note that a supported mod is installed. */
@@ -395,8 +397,8 @@ final class ConfigOptions {
     }
 
     /** A "Name: [value]" row, whose button cycles through the values and saves each change. */
-    private static <T> WidgetRow option(String key, T[] values, ModConfigSpec.ConfigValue<T> value, Function<T, Component> displayName,
-                                        String... tooltipValues) {
+    private <T> WidgetRow option(String key, T[] values, ModConfigSpec.ConfigValue<T> value, Function<T, Component> displayName,
+                                 String... tooltipValues) {
         return option(key, values, ClientConfig.read(value), displayName, newValue -> ClientConfig.set(value, newValue), tooltipValues);
     }
 
@@ -404,14 +406,14 @@ final class ConfigOptions {
      * A "Name: [value]" row; {@code tooltipValues} name each value's paragraph in the hover text,
      * the default first.
      */
-    private static <T> WidgetRow option(String key, T[] values, T current, Function<T, Component> displayName, Consumer<T> onChange,
-                                        String... tooltipValues) {
+    private <T> WidgetRow option(String key, T[] values, T current, Function<T, Component> displayName, Consumer<T> onChange,
+                                 String... tooltipValues) {
         Component name = Component.translatable("rpghealthbar.config." + key);
         return new WidgetRow(label(key), CycleButton.builder(displayName)
                 .withValues(values)
                 .withInitialValue(current)
                 .displayOnlyValue()
-                .create(0, 0, VALUE_WIDTH, BUTTON_HEIGHT, name, (button, newValue) -> onChange.accept(newValue)))
+                .create(0, 0, this.inEditor ? WINDOW_VALUE_WIDTH : VALUE_WIDTH, BUTTON_HEIGHT, name, (button, newValue) -> onChange.accept(newValue)))
                 .described(description(key, tooltipValues));
     }
 
@@ -462,7 +464,7 @@ final class ConfigOptions {
      *
      * @param legacyShown the setting from before {@code value}, or null
      */
-    private static WidgetRow textOption(String key, BarText current, ModConfigSpec.EnumValue<BarText> value, @Nullable ModConfigSpec.BooleanValue legacyShown) {
+    private WidgetRow textOption(String key, BarText current, ModConfigSpec.EnumValue<BarText> value, @Nullable ModConfigSpec.BooleanValue legacyShown) {
         return option(key, BarText.values(), current, BarText::displayName, text -> {
             ClientConfig.set(value, text);
             if (legacyShown != null && !ClientConfig.read(legacyShown)) {
