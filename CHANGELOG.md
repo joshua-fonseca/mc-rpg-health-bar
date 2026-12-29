@@ -3,7 +3,8 @@
 ## 3.0.0 (2026-12-28)
 
 - **New config screen:** Config now opens the HUD Editor right away, with every option in a window over it, so you can change options and move the HUD in one place.
-  - Click **RPG Health Bar Config** at the top left to open or close the window, and drag it to move it.
+  - Click **RPG Health Bar Config** at the top left to open or close the window, and drag it to move it. Drag its right or bottom edge, or the corner, to resize it.
+  - After a few seconds without the mouse on it, the open window turns see-through, so you can see the HUD behind it.
   - Drag the held item's name up or down to set its height.
   - **Save** keeps everything, and **Cancel** puts it all back. Esc asks whether to save if you changed anything.
   - Prefer the old screen? Set the new **Config type** option to **Legacy**.
@@ -14,8 +15,13 @@
 - In the Legacy config screen:
   - The **preview** now shows the HUD where you've put it, instead of at its default spot: a dim rectangle stands for your screen, in the same shape, with the HUD in it. It also shows where the held item's name goes.
   - The **Item Name...** and **HUD Editor...** buttons are now right under the preview. With the preview off, or in a window too small for them there, they're still at the end of the options.
-  - **Mod state** is now a row like the other options.
+  - **Mod state** and **Edit mode** are now rows like the other options, at the top of the list.
+- In **Mount View**, the horse's jump bar now has a tooltip saying that it shares its spot and width with the XP bar.
+- Clearer descriptions for several options, like **Air Bubbles/Mount HP** and **Edit mode**. **Reset to Defaults** now warns that it saves right away.
 - Bug fixes:
+  - Fixed: the game crashed when joining a world if the computer was set to a language that writes numbers with its own digits, like Arabic, Persian, Bengali, Burmese, Nepali or Marathi.
+  - Fixed: on a short screen, an option's description could be cut off at the top.
+  - Fixed: the game crashed when pressing an arrow key after clicking the words "Compatibility notes" in the config screen.
   - Fixed: on 1.21.1, an XP bar or jump bar that wasn't its usual width still showed with the HUD hidden (F1).
   - Fixed: on 1.21.1, a setting changed right after another could go back to what it was.
   - Fixed: air bubbles and mount health overlapped other mods' rows above hunger, like Confluence's soul.
