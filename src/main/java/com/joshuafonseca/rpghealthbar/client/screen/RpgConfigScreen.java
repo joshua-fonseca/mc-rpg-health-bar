@@ -200,7 +200,7 @@ public class RpgConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (this.options.outdated()) {
+        if (this.list != null && this.options.outdated(this.list)) {
             refresh();
         }
         renderBackground(graphics);
