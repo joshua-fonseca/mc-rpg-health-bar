@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -189,6 +190,12 @@ public class RpgConfigScreen extends Screen {
             this.list.focus(focused);
             setFocused(this.list);
         }
+    }
+
+    /** Every button's tooltip comes through here on its way to being drawn. */
+    @Override
+    public void setTooltipForNextRenderPass(Tooltip tooltip, ClientTooltipPositioner positioner, boolean override) {
+        super.setTooltipForNextRenderPass(tooltip, Tooltips.onScreen(this, tooltip, positioner), override);
     }
 
     @Override
