@@ -515,23 +515,32 @@ final class ConfigOptions {
             return super.addEntry(row);
         }
 
-        /** An option's place in the list: its row, and which of the row's buttons it is. */
+        /** An option's place in the list: its row, not counting the notes', and which of the row's buttons it is. */
         record Spot(int row, int widget) {
+        }
+
+        /** Without the notes, which take up more or fewer rows as the width changes. */
+        private List<Row> optionRows() {
+            return children().stream().filter(row -> !(row instanceof NoteRow)).toList();
         }
 
         /** The focused option's place, or null without one. */
         @Nullable
         Spot focusedSpot() {
             Row focused = getFocused();
-            int row = children().indexOf(focused);
-            int widget = row < 0 ? -1 : focused.children().indexOf(focused.getFocused());
-            return widget < 0 ? null : new Spot(row, widget);
+            if (focused == null || focused.getFocused() == null) {
+                return null;
+            }
+            int row = optionRows().indexOf(focused);
+            int widget = focused.children().indexOf(focused.getFocused());
+            return row < 0 || widget < 0 ? null : new Spot(row, widget);
         }
 
         /** Focuses the option there, if there still is one. */
         void focus(@Nullable Spot spot) {
-            if (spot != null && spot.row() < children().size() && spot.widget() < children().get(spot.row()).children().size()) {
-                Row row = children().get(spot.row());
+            List<Row> rows = optionRows();
+            if (spot != null && spot.row() < rows.size() && spot.widget() < rows.get(spot.row()).children().size()) {
+                Row row = rows.get(spot.row());
                 row.setFocused(row.children().get(spot.widget()));
                 setFocused(row);
             }

@@ -169,7 +169,7 @@ public class ConfigEditorScreen extends HudEditScreen {
     /** While the window's options are being used, the arrow keys go through those. */
     @Override
     boolean arrowsNudge() {
-        return !(this.window.isOpen() && getFocused() == this.window);
+        return !(this.window.isOpen() && this.window.usesKeyboard());
     }
 
     /** The arrow keys don't leave the window, as out there they move the HUD. */
@@ -204,6 +204,7 @@ public class ConfigEditorScreen extends HudEditScreen {
             // Back to the HUD, and so are the arrow keys.
             clearFocus();
             // Also when none of its options had the focus, as after using the scrollbar.
+            this.window.setFocused(null);
             setFocused(null);
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && canEdit() && getChildAt(mouseX, mouseY).isEmpty() && nameBox().contains(mouseX, mouseY)) {
