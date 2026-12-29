@@ -90,13 +90,10 @@ public class RpgConfigScreen extends Screen {
     /** The row width the open notes were wrapped to. */
     private int notesRowWidth;
 
-    /** {@link ClientConfig#repairs} as of the options last being shown. */
-    private int shownRepairs = ClientConfig.repairs();
-
     public RpgConfigScreen(Screen parent) {
         super(Component.translatable("rpghealthbar.config.title"));
         this.parent = parent;
-        this.options = new ConfigOptions(this, false, this::refresh, () -> leave(this::openNewType), this::confirmReset);
+        this.options = new ConfigOptions(this, false, () -> leave(this::openNewType), this::confirmReset);
     }
 
     @Override
@@ -141,32 +138,22 @@ public class RpgConfigScreen extends Screen {
         refresh();
     }
 
-    @Override
-    public void tick() {
-        // An option may be showing a value from before it was written again.
-        if (this.shownRepairs != ClientConfig.repairs()) {
-            refresh();
-        }
-    }
-
-    /** Fills the rows again, keeping the scroll position. */
+    /** Shows the settings as they are now. */
     private void refresh() {
-        this.shownRepairs = ClientConfig.repairs();
         if (this.list != null) {
-            double scroll = this.list.getScrollAmount();
-            rebuildOptions();
+            refillOptions();
             repositionElements();
-            this.list.setScrollAmount(scroll);
         }
     }
 
-    /** Adds the rows again, showing the settings' current values. */
-    private void rebuildOptions() {
-        if (this.list != null) {
-            this.list.clear();
-            this.options.addTo(this.list, !this.buttonsUnderPreview);
-            this.notesRowWidth = this.list.getRowWidth();
+    /** Adds the rows again, keeping the focused option and the scroll position. */
+    private void refillOptions() {
+        if (getFocused() != this.list) {
+            // The focus has moved on to a button outside the list, so no option keeps it.
+            this.list.setFocused(null);
         }
+        this.list.refill(() -> this.options.addTo(this.list, !this.buttonsUnderPreview));
+        this.notesRowWidth = this.list.getRowWidth();
     }
 
     @Override
@@ -222,9 +209,7 @@ public class RpgConfigScreen extends Screen {
         // The notes are wrapped to the row width, which changes with the preview, and the list has
         // the two buttons when they aren't under it.
         if (buttonsMoved || this.options.notesOpen() && this.list.getRowWidth() != this.notesRowWidth) {
-            double scroll = this.list.getScrollAmount();
-            rebuildOptions();
-            this.list.setScrollAmount(scroll);
+            refillOptions();
         }
     }
 
@@ -247,6 +232,9 @@ public class RpgConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (this.options.outdated()) {
+            refresh();
+        }
         boolean side = this.sideWidth > 0;
         // Set every frame: a clicked button drops its tooltip, and the column comes and goes.
         if (this.list != null) {
@@ -368,8 +356,8 @@ public class RpgConfigScreen extends Screen {
             if (this.editModeButton != null) {
                 this.editModeButton.setValue(ClientConfig.read(ClientConfig.EDIT_MODE));
             }
-            rebuildOptions();
             if (this.list != null) {
+                refillOptions();
                 this.list.setScrollAmount(0);
             }
         });

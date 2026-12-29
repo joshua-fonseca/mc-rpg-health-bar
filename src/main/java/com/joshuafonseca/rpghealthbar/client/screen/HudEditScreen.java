@@ -722,6 +722,7 @@ public class HudEditScreen extends Screen {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !canEdit()) {
             return false;
         }
+        dropUnshown();
         Edge edge = edgeAt(mouseX, mouseY);
         if (edge != null) {
             HudLayer.Frame frame = frame();

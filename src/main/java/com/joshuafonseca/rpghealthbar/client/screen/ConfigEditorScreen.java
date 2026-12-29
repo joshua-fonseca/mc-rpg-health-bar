@@ -44,10 +44,6 @@ public class ConfigEditorScreen extends HudEditScreen {
     /** What the settings make of the HUD, to notice when that changes. */
     @Nullable
     private Defaults shownDefaults;
-    /** {@link ClientConfig#repairs} as of the options last being shown. */
-    private int shownRepairs;
-    /** An option changed which others there are, or their values. */
-    private boolean refreshNeeded;
 
     /** The shown pieces at their default spots. */
     private record Defaults(Map<HudPiece, HudPosition.Bounds> pieces, HudPosition.Offset air) {
@@ -56,7 +52,7 @@ public class ConfigEditorScreen extends HudEditScreen {
     public ConfigEditorScreen(Screen parent) {
         super(parent);
         this.parent = parent;
-        this.options = new ConfigOptions(this, true, () -> this.refreshNeeded = true, () -> leave(this::openLegacyType), this::confirmReset);
+        this.options = new ConfigOptions(this, true, () -> leave(this::openLegacyType), this::confirmReset);
     }
 
     @Override
@@ -65,7 +61,6 @@ public class ConfigEditorScreen extends HudEditScreen {
         double scroll = this.window != null ? this.window.list().getScrollAmount() : 0;
         this.draggingName = false;
         this.window = new ConfigWindow(this.minecraft, this.width, this.height, this.window != null && this.window.isOpen());
-        this.shownRepairs = ClientConfig.repairs();
         this.options.addTo(this.window.list(), false);
         this.window.list().setScrollAmount(scroll);
         // First, so it's asked before the buttons under it.
@@ -79,22 +74,6 @@ public class ConfigEditorScreen extends HudEditScreen {
     public void removed() {
         super.removed();
         HudTextPlacer.setNameEdited(false);
-    }
-
-    @Override
-    public void tick() {
-        // An option may be showing a value from before it was written again.
-        if (this.shownRepairs != ClientConfig.repairs()) {
-            refresh();
-        }
-    }
-
-    /** Fills the window's rows again. */
-    private void refresh() {
-        this.shownRepairs = ClientConfig.repairs();
-        this.refreshNeeded = false;
-        this.window.list().refill(() -> this.options.addTo(this.window.list(), false));
-        placeControls();
     }
 
     private Defaults defaults() {
@@ -150,9 +129,9 @@ public class ConfigEditorScreen extends HudEditScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Not while an option is still handling its click, which then focuses its row.
-        if (this.refreshNeeded) {
-            refresh();
+        if (this.options.outdated()) {
+            this.window.list().refill(() -> this.options.addTo(this.window.list(), false));
+            placeControls();
         }
         // Checked here rather than on each click, as an option can also change after it's been set.
         Defaults defaults = defaults();
